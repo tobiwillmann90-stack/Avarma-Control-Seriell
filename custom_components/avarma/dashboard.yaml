@@ -2366,7 +2366,7 @@ views:
         columns: 6
     - type: tile
       entity: sensor.wp_eev_regler_status
-      name: Status
+      name: Modus
       grid_options:
         columns: 6
     - type: tile
@@ -2398,7 +2398,7 @@ views:
         columns: full
       content: >-
         {% set a = state_attr('sensor.wp_eev_regler_status', 'grund') %}{% set s = state_attr('sensor.wp_eev_regler_status', 'schutz') %}
-        **Grund:** {{ a or '–' }}{% if s %} · **Schutz:** {{ s }}{% endif %}
+        **Status:** {{ a or '–' }}{% if s %} · **Schutz:** {{ s }}{% endif %}
   - type: grid
     cards:
     - type: heading
