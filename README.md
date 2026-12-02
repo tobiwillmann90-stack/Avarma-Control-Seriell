@@ -39,6 +39,10 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.5.4
+
+- **EEV-Regler nach Neuladen schneller zurück:** Speichern der Optionen lädt die Integration neu; der Regler gibt dabei an die WP zurück. Bisher wartete er danach erneut die volle Anlaufzeit (5 min), auch wenn der Kompressor durchlief. Jetzt merkt er sich den Kompressorstart: Ist die Integration weniger als 90 s weg und läuft der Kompressor weiter, übernimmt er nach 1 min wieder.
+
 ### Neu in 1.5.2 / 1.5.3
 
 - **EEV-Seite:** Kachel „Modus“, darunter „Status: …“.
