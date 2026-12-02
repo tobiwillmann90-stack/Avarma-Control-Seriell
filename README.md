@@ -25,6 +25,10 @@ Komplette Einbindung einer **Avarma (Hofman Energy) R290 Monoblock-Wärmepumpe**
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.4.2
+
+- **USB-Stick: kleine Abfragen.** Am USB-Stick wurde beobachtet, dass sich die Schnittstelle der WP bei einer langen Antwort (60 Register, 125 Byte) aufhängt und danach endlos sendet, bis die WP stromlos gemacht wird. Am USB-Stick wird jetzt in Stücken von höchstens 30 Registern gelesen. Sendet die WP trotzdem endlos, erkennt die Integration das, schreibt eine Warnung ins Protokoll und sendet nicht in den belegten Bus.
+
 ### Neu in 1.4.1
 
 - **USB-Stick stabiler:** Störbytes vor der Antwort der WP (typisch `00`) werden übersprungen statt als Fehler gewertet. Am USB-Stick mehr Pause zwischen den Anfragen, nach einem Fehler 2 s Ruhe auf dem Bus, Port bleibt offen. Lange Abfrage-Serien werden auf mehrere Durchläufe verteilt. Mit Debug-Protokollierung wird jedes gesendete und empfangene Byte mitgeschrieben.
