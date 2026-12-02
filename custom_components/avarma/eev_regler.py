@@ -36,7 +36,9 @@ SCHREIB_MIN = 2          # Schritte Mindeständerung
 UEBERNAHME_NACH = 60.0   # s, so lange müssen alle Bedingungen erfüllt sein, bevor HA übernimmt
 ANLAUF = 300.0           # s nach Kompressorstart regelt die WP (Anfangsöffnung P103, Einschwingen)
 DATEN_MAX_ALTER = 15.0   # s ohne gültige Werte → Rückgabe, sobald wieder geschrieben werden kann
-HZ_MIN = 20              # Hz: darunter regelt die WP
+HZ_MIN = 1               # Hz: erst wenn der Kompressor steht, regelt die WP (auch bei Mindestfrequenz regelt HA,
+                         # damit die Vorsteuerung bei schlagartigem Frequenzabfall das Ventil mitschließt)
+DSH_SCHNELL = 4.0        # K: so weit unter „Heißgas-Überhitzung mindestens“ → zügig schließen
 RUECKGABE_PAUSE = 120.0  # s nach einer normalen Rückgabe
 SCHLIESS_RATE = 0.5      # Schritte/s zügiges Schließen bei zu wenig Überhitzung (15 je Schreibvorgang)
 FOLGE_TOL = 10           # Schritte: so weit darf die Ist-Öffnung vom geschriebenen P33 abweichen …
@@ -254,7 +256,7 @@ class EevRegler:
         if m.oelrueck:
             return "Ölrückführung"
         if m.hz < HZ_MIN:
-            return "Kompressor aus oder zu langsam"
+            return "Kompressor aus"
         if m.komp_seit < ANLAUF:
             return "Anlauf"
         if not (-5 <= m.sh <= 40 and 0 <= m.td <= 130 and -40 <= m.te <= 30 and 0 <= m.tc <= 80 and 0 <= m.eev <= 500):
@@ -325,7 +327,7 @@ class EevRegler:
         # ---------------------------------------------------------- HA regelt (oder Lernversuch)
         if nicht:
             return self._rueckgabe(now, nicht, RUECKGABE_PAUSE if nicht in ("Anlauf", "Abtauung", "Ölrückführung",
-                                                                           "Kompressor aus oder zu langsam") else 300)
+                                                                           "Kompressor aus") else 300)
         if m.p32 is not None and m.p32 != 2:
             self.z["an"] = False
             self.modus, self.grund = "aus", "P32 wurde von außen umgestellt – Regelung ausgeschaltet"
@@ -368,15 +370,24 @@ class EevRegler:
         fehler = m.sh - self.sp_eff                              # > 0: zu viel Überhitzung → öffnen
         kc, ti = self.werte(m.hz)
 
-        # Vorsteuerung: Frequenzänderung sofort in Öffnung umsetzen
+        # Schnellschluss: zu wenig Sauggas-Überhitzung oder Heißgas deutlich zu kalt (nasses Ansaugen)
+        nass_sh = m.sh < e["sh_min"]
+        # nur wenn auch die Sauggas-Überhitzung klein ist (kalte Druckleitung nach dem Start ist kein Nassbetrieb)
+        nass_dsh = m.dsh < e["dsh_min"] - DSH_SCHNELL and m.sh < sp
+        schnell = nass_sh or nass_dsh
+
+        # Vorsteuerung: Frequenzänderung sofort in Öffnung umsetzen – beim Schnellschluss aber nicht öffnen
         if self.hz_alt is not None:
-            self.i += self.z["ff"] * (m.hz - self.hz_alt)
+            d = self.z["ff"] * (m.hz - self.hz_alt)
+            if not (schnell and d > 0):
+                self.i += d
         self.hz_alt = m.hz
 
         self.eingriff = "Heißgas zu kalt" if anheben > 0.2 else "Heißgas heiß" if senken > 0.2 else ""
-        if m.sh < e["sh_min"]:
-            # zu wenig Überhitzung: zügig und gleichmäßig schließen, Integral mitführen
-            self.eingriff = "zu wenig Überhitzung – schließt"
+        if schnell:
+            # zügig und gleichmäßig schließen, Integral mitführen
+            self.eingriff = ("zu wenig Überhitzung – schließt" if nass_sh
+                             else "Heißgas viel zu kalt – schließt")
             self.i -= SCHLIESS_RATE * dt
             u = self.i
         else:
@@ -385,7 +396,7 @@ class EevRegler:
         lo, hi = float(e["min_oeffnung"]), float(e["max_oeffnung"])
         u_b = _clamp(u, lo, hi)
         if u_b != u:  # Anti-Windup: Integral so zurückrechnen, dass es genau an der Grenze steht
-            self.i = u_b - (0 if m.sh < e["sh_min"] else kc * fehler)
+            self.i = u_b - (0 if schnell else kc * fehler)
         self.u = u_b
         self.verlauf.append((now, fehler, m.hz, 1.0 if self.eingriff else 0.0, m.sh))
         del self.verlauf[:-120]
