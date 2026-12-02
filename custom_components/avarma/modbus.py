@@ -29,6 +29,9 @@ DEFAULT_BAUDRATE = 9600
 # braucht zwischen zwei Anfragen etwas Luft, sonst kann sich ihre Schnittstelle aufhängen.
 GAP_TCP = 0.04      # s Pause nach jeder Anfrage (Gateway)
 GAP_SERIAL = 0.25   # s Pause nach jeder Anfrage (USB-Stick)
+MAX_REGS_SERIAL = 30  # Register je Anfrage am USB-Stick: lange Antworten (60 Register = 125 Byte) brachten die
+                      # Schnittstelle der WP zum Hängen (sie sendet dann endlos 00…78 und braucht einen Neustart)
+BUSY_BYTES = 64       # so viele unaufgefordert empfangene Bytes = Bus belegt, dann nicht dazwischensenden
 RECOVER_SERIAL = 2.0  # s Ruhe auf dem Bus nach einem Fehler (Timeout, CRC …), bevor wieder gesendet wird
 
 
@@ -172,6 +175,7 @@ class AvarmaModbus:
         self.baudrate = int(baudrate)
         self.is_serial = protocol == PROTO_SERIAL
         self._gap = GAP_SERIAL if self.is_serial else GAP_TCP
+        self._busy_warned = False
         self._reader: asyncio.StreamReader | None = None
         self._writer: asyncio.StreamWriter | _SerialPort | None = None
         self._lock = asyncio.Lock()
@@ -230,14 +234,25 @@ class AvarmaModbus:
     async def _drain_input(self) -> None:
         """Verwirft übrig gebliebene Bytes (z. B. verspätete Antworten)."""
         assert self._reader is not None
+        total = 0
         while True:
             try:
                 data = await asyncio.wait_for(self._reader.read(256), 0.02)
             except asyncio.TimeoutError:
+                self._busy_warned = False
                 return
             if not data:
                 raise ModbusError("Verbindung geschlossen")
             _LOGGER.debug("verworfen %s", data.hex(" "))
+            total += len(data)
+            if self.is_serial and total >= BUSY_BYTES:
+                if not self._busy_warned:
+                    self._busy_warned = True
+                    _LOGGER.warning(
+                        "RS485-Bus belegt: Es kommen ununterbrochen Daten an (%s). Vermutlich hängt die Schnittstelle "
+                        "der Wärmepumpe und sendet endlos – Wärmepumpe kurz stromlos machen. Bis dahin sendet die "
+                        "Integration nichts.", data[:16].hex(" "))
+                raise ModbusError("Bus belegt – es wird nicht gesendet")
 
     async def _transact(self, pdu: bytes) -> bytes:
         """Sendet eine PDU und liefert die Antwort-PDU (ohne Adresse/CRC)."""
@@ -282,6 +297,15 @@ class AvarmaModbus:
         return resp
 
     async def read_holding(self, address: int, count: int) -> list[int]:
+        """Liest count Register; am USB-Stick in Stücken von höchstens MAX_REGS_SERIAL."""
+        if not self.is_serial or count <= MAX_REGS_SERIAL:
+            return await self._read_holding_once(address, count)
+        out: list[int] = []
+        for start in range(address, address + count, MAX_REGS_SERIAL):
+            out += await self._read_holding_once(start, min(MAX_REGS_SERIAL, address + count - start))
+        return out
+
+    async def _read_holding_once(self, address: int, count: int) -> list[int]:
         async with self._lock:
             try:
                 resp = await self._transact(struct.pack(">BHH", 0x03, address, count))
