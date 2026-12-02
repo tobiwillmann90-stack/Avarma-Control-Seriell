@@ -2,7 +2,7 @@
 
 # Avarma R290 Wärmepumpe in Home Assistant
 
-> 🔀 **Fork** von [KaHu85/HA-Hofman-Energy-Dashboard-avarma-heatpump](https://github.com/KaHu85/HA-Hofman-Energy-Dashboard-avarma-heatpump) (KaHu85) mit zusätzlicher **direkter USB-RS485-Anbindung** (`/dev/ttyUSB…`, ab 1.4.0). Alles andere entspricht dem Original – vielen Dank an KaHu85!
+> 🔀 **Fork** von [KaHu85/HA-Hofman-Energy-Dashboard-avarma-heatpump](https://github.com/KaHu85/HA-Hofman-Energy-Dashboard-avarma-heatpump) (KaHu85) mit zwei Erweiterungen: **direkte USB-RS485-Anbindung** (ab 1.4.0) und **EEV-Regelung durch Home Assistant** (ab 1.5.0). Alles andere entspricht dem Original – vielen Dank an KaHu85! Überblick: [Was ist neu in diesem Fork](#was-ist-neu-in-diesem-fork).
 
 Komplette Einbindung einer **Avarma (Hofman Energy) R290 Monoblock-Wärmepumpe** in Home Assistant über Modbus/RS485. Es braucht kein ESPHome und keine Cloud: Ein RS485-Ethernet-Gateway **oder ein USB-RS485-Stick** hängt an der Wärmepumpe, Home Assistant liest und schreibt direkt.
 
@@ -16,12 +16,26 @@ Komplette Einbindung einer **Avarma (Hofman Energy) R290 Monoblock-Wärmepumpe**
 | Hauptplatine, Modell (Register 4352) | 23557 (0x5C05) |
 | Hauptplatine, Software (Register 4353 / 4615) | 1518 |
 | Display-Software (Register 4616) | wird nicht über Modbus gemeldet (0) |
-| Modbus | RTU, 9600 8N1, Slave 1, über COMM3 |
+| Modbus | RTU, 9600 8N1, Slave 1, über COMM3 – per RS485-Ethernet-Gateway oder USB-Stick (CTI USB-Nano-485) |
 | Home Assistant | Core 2026.2 auf Raspberry Pi 5 |
 
 > ⚠️ **Getestet nur an meiner Avarma 9 kW, Version 3 (V03).** Ältere Modelle (V01/V02) und andere Leistungsgrößen können leicht abweichen – bei den Wertebereichen einzelner Parameter (z. B. Raum-Soll, Heizkurve, Druckwerte bar statt MPa, E-Heizung, Estrichtrocknung, Heizgrenze) sind Unterschiede zur Anleitung von 2024 belegt, und höhere Parameter (ab P116) sowie Zusatzregister gibt es bei älteren Ständen eventuell nicht. **Vergleiche vor dem ersten Ändern alle Parameter mit dem Original-Display deiner Wärmepumpe** (Nummer, Bedeutung, Wert und Bereich). Stimmt etwas nicht überein, dort nichts schreiben – falsche Werte können die Wärmepumpe beschädigen.
 >
 > Andere Leistungsgrößen und Softwarestände sollten mit demselben Regler ähnlich funktionieren, sind aber **nicht getestet**. Deine Werte siehst du nach der Installation im Dashboard unter **Diagnose** („WP Software Platine“). Über Rückmeldungen mit Modell und Softwarestand freue ich mich.
+
+## Was ist neu in diesem Fork
+
+Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (Avarma 9 kW, V03, Software 1518) in Betrieb.
+
+**1. USB-RS485-Stick direkt am Home-Assistant-Rechner** (statt Netzwerk-Gateway)
+- Eigener serieller Modbus-RTU-Transport über `termios`, ohne pyserial/pymodbus. Auswahl „Gateway“ oder „USB-Stick“ beim Einrichten, Umstellen über „Neu konfigurieren“.
+- **Getestet mit CTI USB-Nano-485 (DEHN 910486).** DIP-Schalter *Termination* an – er schaltet bei diesem Stick Abschluss **und** Bias-Widerstände –, *Echo* aus.
+- **Erkenntnis aus dem Debug-Mitschnitt:** Die Modbus-Schnittstelle der WP hängt sich auf, wenn am USB-Stick eine lange Antwort angefordert wird (60 Register = 125 Byte). Sie bricht die Antwort ab und sendet danach endlos `00 … 78` mit voller Baudrate, bis die WP stromlos gemacht wird. Antworten bis 50 Register liefen fehlerfrei. Am USB-Stick wird deshalb in Stücken von höchstens 30 Registern gelesen. Zusätzlich werden Störbytes (`00`) vor der Antwort übersprungen, zwischen den Anfragen gibt es Pausen, und ein endlos sendender Bus wird erkannt. Seitdem läuft die Anbindung stabil. Über das Netzwerk-Gateway trat das Problem nicht auf.
+
+**2. EEV-Regelung durch Home Assistant** (optional, Techniker-Funktion)
+- **Befund an der Anlage mit der eingebauten Regelung** (P32 = 3, P89 = 1, P90 = 0): Das EEV fährt im 20-Minuten-Takt zwischen Mindestöffnung (P64 = 90) und ~270 Schritten. Die Sauggas-Überhitzung pendelt zwischen 1 und 16 K, ein Drittel der Zeit ≤ 2 K. Ursache: Der langsame Überhitzungsregler und die Heißgas-Überwachung (P76) arbeiten gegeneinander. Wird die Heißgas-Überhitzung (Td − Kondensation) zu klein, schließt die WP das EEV bis zur Mindestöffnung – auch wenn die Sauggas-Überhitzung längst 10–15 K beträgt.
+- **Lösung:** Home Assistant fährt das Ventil über den manuellen Modus (P32 = 2, P33). PI-Regler auf die Sauggas-Überhitzung, Vorsteuerung nach Kompressorfrequenz, Schutzschicht (Heißgas, zu wenig Überhitzung, Not-Rückgabe). Selbstlernen per Sprungversuch (Strecke mit Totzeit, SIMC) je Frequenzbereich. Rückgabe an die WP bei Abtauen, Ölrückführung, Anlauf, Ausfällen und Herunterfahren. Details: [EEV-Regelung durch Home Assistant](#eev-regelung-durch-home-assistant-optional-techniker-funktion-auf-eigene-gefahr).
+- **Ergebnis am ersten Abend:** kein Abtauchen des EEV mehr, Überhitzung ruhig bei 4–5 K (±1 K) auch beim Hochfahren von 30 auf 80 Hz, Heißgas-Überhitzung 10–24 K. Der COP lag zeitweise bei 4 – bei dieser Außentemperatur bisher nicht erreicht (ein Teil davon auch durch niedrigere Frequenz). Der erste Lernversuch ergab für 45–55 Hz eine Strecke von **0,30 K je Schritt**, Totzeit 30 s, Zeitkonstante 45 s (R² 0,98). Die Anlage reagiert also rund viermal empfindlicher als zunächst angenommen.
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
@@ -36,7 +50,7 @@ Komplette Einbindung einer **Avarma (Hofman Energy) R290 Monoblock-Wärmepumpe**
 
 ### Neu in 1.5.0
 
-- **EEV-Regelung durch Home Assistant (optional, Techniker-Funktion, auf eigene Gefahr):** Home Assistant fährt das Expansionsventil selbst. Ein PI-Regler hält die Sauggas-Überhitzung, eine Vorsteuerung nach Kompressorfrequenz fängt Laständerungen ab, und der Regler lernt seine Werte selbst. Hintergrund: Die eingebaute Regelung schwingt im 20-Minuten-Takt zwischen Mindestöffnung und weit offen (Überhitzung 1–15 K). Neue Dashboard-Seite **„EEV-Regler“**. Siehe [EEV-Regelung durch Home Assistant](#eev-regelung-durch-home-assistant-optional-techniker-funktion-auf-eigene-gefahr). ⚠️ An echter Anlage noch nicht erprobt.
+- **EEV-Regelung durch Home Assistant (optional, Techniker-Funktion, auf eigene Gefahr):** Home Assistant fährt das Expansionsventil selbst. Ein PI-Regler hält die Sauggas-Überhitzung, eine Vorsteuerung nach Kompressorfrequenz fängt Laständerungen ab, und der Regler lernt seine Werte selbst. Hintergrund: Die eingebaute Regelung schwingt im 20-Minuten-Takt zwischen Mindestöffnung und weit offen (Überhitzung 1–15 K). Neue Dashboard-Seite **„EEV-Regler“**. Siehe [EEV-Regelung durch Home Assistant](#eev-regelung-durch-home-assistant-optional-techniker-funktion-auf-eigene-gefahr). Seit dem 2. Dezember 2026 an der Anlage in Betrieb.
 
 ### Neu in 1.4.2
 
@@ -48,7 +62,7 @@ Komplette Einbindung einer **Avarma (Hofman Energy) R290 Monoblock-Wärmepumpe**
 
 ### Neu in 1.4.0
 
-- **USB-RS485-Stick direkt am Home-Assistant-Rechner:** Beim Hinzufügen wählst du jetzt zwischen **Gateway im Netzwerk** und **USB-RS485-Stick** (`/dev/ttyUSB0`, `/dev/serial/by-id/…`). Kein `ser2net` mehr nötig, keine zusätzliche Bibliothek. Vorhandene Schnittstellen werden vorgeschlagen, die Baudrate ist wählbar (Werk: 9600). Über **Neu konfigurieren** lässt sich eine bestehende Installation zwischen Netzwerk und USB umstellen, Optionen, Zähler und Verläufe bleiben erhalten. Siehe [4.2](#42-wärmepumpe-hinzufügen). ⚠️ Mit echten Sticks noch wenig getestet, Rückmeldungen willkommen.
+- **USB-RS485-Stick direkt am Home-Assistant-Rechner:** Beim Hinzufügen wählst du jetzt zwischen **Gateway im Netzwerk** und **USB-RS485-Stick** (`/dev/ttyUSB0`, `/dev/serial/by-id/…`). Kein `ser2net` mehr nötig, keine zusätzliche Bibliothek. Vorhandene Schnittstellen werden vorgeschlagen, die Baudrate ist wählbar (Werk: 9600). Über **Neu konfigurieren** lässt sich eine bestehende Installation zwischen Netzwerk und USB umstellen, Optionen, Zähler und Verläufe bleiben erhalten. Siehe [4.2](#42-wärmepumpe-hinzufügen). Getestet mit CTI USB-Nano-485 (DEHN 910486), Rückmeldungen zu anderen Sticks willkommen.
 
 ### Neu in 1.3.2
 
@@ -153,7 +167,7 @@ Welche Seiten das Dashboard zeigt, entscheidest du selbst – **jederzeit**, nic
 |---|---|
 | Avarma / Hofman R290 Monoblock | getestet: 9 kW |
 | **RS485 ↔ Ethernet-Gateway** | getestet: **USR-TCP232-304**. Möglich sind auch Elfin EW11/EW11A (WLAN) oder Waveshare RS485 TO ETH |
-| *oder* **USB-RS485-Stick** (ab 1.4.0) | direkt am Home-Assistant-Rechner, z. B. mit FTDI-, CH340- oder CP2102-Chip und automatischer Richtungsumschaltung |
+| *oder* **USB-RS485-Stick** (ab 1.4.0) | direkt am Home-Assistant-Rechner, mit automatischer Richtungsumschaltung. Getestet: **CTI USB-Nano-485 (DEHN 910486)** – DIP *Termination* **an** (schaltet Abschluss und Bias), *Echo* **aus** |
 | 2-adrige Leitung (verdrillt) | A/B, optional GND |
 
 > **USB-RS485-Stick:** Ab 1.4.0 direkt möglich (siehe [4.2](#42-wärmepumpe-hinzufügen)). Der Stick muss in der Nähe des Home-Assistant-Rechners sein; für längere Wege ist die verdrillte RS485-Leitung bis zur Wärmepumpe kein Problem (bis mehrere hundert Meter). Abschnitt 3 (Gateway einrichten) entfällt dann.
@@ -573,6 +587,13 @@ Entitäten: `switch.wp_ubergangszeit`, `switch.wp_uz_hinweis_bestatigt`, `select
 ### EEV-Regelung durch Home Assistant (optional, Techniker-Funktion, auf eigene Gefahr)
 
 Die WP regelt ihr Expansionsventil (EEV) normalerweise selbst (P32 = 3, Sauggas-Überhitzung). An der getesteten Anlage arbeiten dabei ihr langsamer Überhitzungsregler (P89 = 1, P90 = 0) und die Heißgas-Überwachung (P76) gegeneinander: Das EEV fährt im 20-Minuten-Takt bis zur Mindestöffnung P64 und wieder auf, die Überhitzung pendelt zwischen 1 und 15 K. Ein Drittel der Zeit lag sie bei ≤ 2 K, ein Viertel bei ≥ 10 K.
+
+**Erfahrungen an der Anlage (2. Dezember 2026):**
+- Nach der Übernahme kein Abtauchen des EEV mehr. Das Ventil steht ruhig bei 255–285 Schritten.
+- Die Überhitzung liegt bei 4–5 K (±1 K), auch während der Kompressor von 30 auf 80 Hz hochfährt.
+- In der Startphase hob die Schutzschicht das Soll kurz auf 8 K an, weil die Heißgas-Überhitzung bei kalter Druckleitung fast 0 K betrug.
+- Erster Lernversuch (45–55 Hz): 0,30 K je Schritt, Totzeit 30 s, Zeitkonstante 45 s, R² 0,98. Kc wurde von 6 auf 4 gesenkt (Ziel laut SIMC ≈ 1,6, wird über weitere Versuche erreicht).
+- Der Sprung von 15 Schritten war für diese Anlage zu groß: Beim Wiederöffnen fiel die Überhitzung kurz auf ~1 K. Eine an die gelernte Empfindlichkeit angepasste Sprunghöhe ist geplant.
 
 Mit dem Schalter **EEV-Regelung durch HA** übernimmt Home Assistant das Ventil über den manuellen Modus der WP (P32 = 2, Öffnung P33).
 
