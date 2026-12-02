@@ -25,6 +25,12 @@ PROTO_SERIAL = "rtuserial"
 BAUDRATES = [2400, 4800, 9600, 19200, 38400, 57600, 115200]
 DEFAULT_BAUDRATE = 9600
 
+# Am USB-Stick fehlen die Pausen, die ein Netzwerk-Gateway von selbst mitbringt. Die Steuerung der WP
+# braucht zwischen zwei Anfragen etwas Luft, sonst kann sich ihre Schnittstelle aufhängen.
+GAP_TCP = 0.04      # s Pause nach jeder Anfrage (Gateway)
+GAP_SERIAL = 0.25   # s Pause nach jeder Anfrage (USB-Stick)
+RECOVER_SERIAL = 2.0  # s Ruhe auf dem Bus nach einem Fehler (Timeout, CRC …), bevor wieder gesendet wird
+
 
 class ModbusError(Exception):
     """Fehler bei der Kommunikation."""
@@ -164,6 +170,8 @@ class AvarmaModbus:
         self.host, self.port, self.slave, self.protocol = host, port, slave, protocol
         self.timeout = timeout
         self.baudrate = int(baudrate)
+        self.is_serial = protocol == PROTO_SERIAL
+        self._gap = GAP_SERIAL if self.is_serial else GAP_TCP
         self._reader: asyncio.StreamReader | None = None
         self._writer: asyncio.StreamWriter | _SerialPort | None = None
         self._lock = asyncio.Lock()
@@ -191,6 +199,34 @@ class AvarmaModbus:
                 pass
         self._reader = self._writer = None
 
+    async def _on_error(self, err: BaseException) -> None:
+        """Nach einem Fehler: Gateway neu verbinden; am USB-Stick den Port offen lassen und dem Bus Ruhe gönnen."""
+        hard = isinstance(err, OSError) and not isinstance(err, TimeoutError)  # Timeout ist in Python ≥ 3.11 ein OSError
+        if not self.is_serial or hard or self._writer is None or self._writer.is_closing():
+            await self.close()
+        if self.is_serial:
+            _LOGGER.debug("Fehler auf dem Bus (%r), %s s Pause", err, RECOVER_SERIAL)
+            await asyncio.sleep(RECOVER_SERIAL)
+
+    async def _read_rtu_head(self, fc_req: int) -> bytes:
+        """Liest Adresse, Funktionscode und drittes Byte der RTU-Antwort.
+
+        Störbytes davor (typisch 0x00, wenn die WP ihren RS485-Sender einschaltet) werden übersprungen:
+        Gesucht wird die Folge <Slave-Adresse> <Funktionscode der Anfrage bzw. | 0x80>.
+        """
+        assert self._reader is not None
+        ok_fc = (fc_req, fc_req | 0x80)
+        buf = bytearray(await self._reader.readexactly(2))
+        skipped = bytearray()
+        while not (buf[0] == self.slave and buf[1] in ok_fc):
+            skipped.append(buf.pop(0))
+            if len(skipped) > 32:
+                raise ModbusError(f"Kein gültiger Antwortanfang, verworfen: {skipped.hex(' ')}")
+            buf += await self._reader.readexactly(1)
+        if skipped:
+            _LOGGER.debug("Störbytes vor der Antwort übersprungen: %s", skipped.hex(" "))
+        return bytes(buf) + await self._reader.readexactly(1)
+
     async def _drain_input(self) -> None:
         """Verwirft übrig gebliebene Bytes (z. B. verspätete Antworten)."""
         assert self._reader is not None
@@ -201,6 +237,7 @@ class AvarmaModbus:
                 return
             if not data:
                 raise ModbusError("Verbindung geschlossen")
+            _LOGGER.debug("verworfen %s", data.hex(" "))
 
     async def _transact(self, pdu: bytes) -> bytes:
         """Sendet eine PDU und liefert die Antwort-PDU (ohne Adresse/CRC)."""
@@ -220,11 +257,10 @@ class AvarmaModbus:
         else:
             frame = bytes([self.slave]) + pdu
             frame += struct.pack("<H", crc16(frame))
+            _LOGGER.debug("TX %s", frame.hex(" "))
             self._writer.write(frame)
             await self._writer.drain()
-            head = await asyncio.wait_for(self._reader.readexactly(3), self.timeout)
-            if head[0] != self.slave:
-                raise ModbusError(f"Falsche Slave-Adresse in Antwort: {head[0]}")
+            head = await asyncio.wait_for(self._read_rtu_head(pdu[0]), self.timeout)
             fc = head[1]
             if fc & 0x80:
                 rest = await asyncio.wait_for(self._reader.readexactly(2), self.timeout)
@@ -235,6 +271,7 @@ class AvarmaModbus:
             else:  # 0x06 (Echo) bzw. 0x10 (Adresse + Anzahl): 8 Byte
                 rest = await asyncio.wait_for(self._reader.readexactly(5), self.timeout)
                 frame_in = head + rest
+            _LOGGER.debug("RX %s", frame_in.hex(" "))
             if crc16(frame_in[:-2]) != struct.unpack("<H", frame_in[-2:])[0]:
                 raise ModbusError("CRC-Fehler")
             resp = frame_in[1:-2]
@@ -252,10 +289,10 @@ class AvarmaModbus:
                     raise ModbusError("Falsche Anzahl Bytes")
                 return list(struct.unpack(f">{count}H", resp[2:2 + 2 * count]))
             except (OSError, asyncio.TimeoutError, asyncio.IncompleteReadError, ModbusError) as err:
-                await self.close()
+                await self._on_error(err)
                 raise ModbusError(f"Lesen {address}+{count}: {err!r}") from err
             finally:
-                await asyncio.sleep(0.04)
+                await asyncio.sleep(self._gap)
 
     async def write_registers(self, address: int, values: list[int]) -> None:
         """Mehrere Register mit Funktion 0x10 schreiben (z. B. Uhrzeit: Datum + Zeit in einem Rutsch)."""
@@ -267,10 +304,10 @@ class AvarmaModbus:
                 if struct.unpack(">HH", resp[1:5]) != (address, len(vals)):
                     raise ModbusError("Antwort auf 0x10 passt nicht")
             except (OSError, asyncio.TimeoutError, asyncio.IncompleteReadError, ModbusError) as err:
-                await self.close()
+                await self._on_error(err)
                 raise ModbusError(f"Schreiben {address}+{len(vals)}: {err!r}") from err
             finally:
-                await asyncio.sleep(0.04)
+                await asyncio.sleep(self._gap)
 
     async def write_register(self, address: int, value: int) -> None:
         value &= 0xFFFF
@@ -280,7 +317,7 @@ class AvarmaModbus:
                 if struct.unpack(">HH", resp[1:5]) != (address, value):
                     raise ModbusError("Schreib-Echo passt nicht")
             except (OSError, asyncio.TimeoutError, asyncio.IncompleteReadError, ModbusError) as err:
-                await self.close()
+                await self._on_error(err)
                 raise ModbusError(f"Schreiben {address}={value}: {err!r}") from err
             finally:
-                await asyncio.sleep(0.04)
+                await asyncio.sleep(self._gap)
