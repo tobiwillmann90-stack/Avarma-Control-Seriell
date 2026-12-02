@@ -109,7 +109,7 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
             try:
                 await self._read_blocks(FAST_BLOCKS)
             except ModbusError:
-                await self._read_blocks(FAST_BLOCKS)  # ein zweiter Versuch
+                await self._read_blocks(FAST_BLOCKS)  # ein zweiter Versuch (am USB-Stick erst nach der Ruhepause)
         except ModbusError as err:
             raise UpdateFailed(str(err)) from err
         mono = time.monotonic()
@@ -121,6 +121,8 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
                 except ModbusError as err:
                     _LOGGER.debug("Langsamer Block %s: %s", blocks[0], err)
                     self._slow_due[i] = mono + 30
+                if self.client.is_serial:
+                    break  # USB-Stick: höchstens ein langsamer Block je Abfrage, keine langen Abfrage-Serien
         self._update_derived()
         return self.regs
 

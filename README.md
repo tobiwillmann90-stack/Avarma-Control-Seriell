@@ -25,6 +25,10 @@ Komplette Einbindung einer **Avarma (Hofman Energy) R290 Monoblock-Wärmepumpe**
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.4.1
+
+- **USB-Stick stabiler:** Störbytes vor der Antwort der WP (typisch `00`) werden übersprungen statt als Fehler gewertet. Am USB-Stick mehr Pause zwischen den Anfragen, nach einem Fehler 2 s Ruhe auf dem Bus, Port bleibt offen. Lange Abfrage-Serien werden auf mehrere Durchläufe verteilt. Mit Debug-Protokollierung wird jedes gesendete und empfangene Byte mitgeschrieben.
+
 ### Neu in 1.4.0
 
 - **USB-RS485-Stick direkt am Home-Assistant-Rechner:** Beim Hinzufügen wählst du jetzt zwischen **Gateway im Netzwerk** und **USB-RS485-Stick** (`/dev/ttyUSB0`, `/dev/serial/by-id/…`). Kein `ser2net` mehr nötig, keine zusätzliche Bibliothek. Vorhandene Schnittstellen werden vorgeschlagen, die Baudrate ist wählbar (Werk: 9600). Über **Neu konfigurieren** lässt sich eine bestehende Installation zwischen Netzwerk und USB umstellen, Optionen, Zähler und Verläufe bleiben erhalten. Siehe [4.2](#42-wärmepumpe-hinzufügen). ⚠️ Mit echten Sticks noch wenig getestet, Rückmeldungen willkommen.
