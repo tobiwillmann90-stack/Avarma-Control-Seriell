@@ -27,6 +27,7 @@ from . import const as _const
 from .params import P as PARAMS, addr
 
 _LOGGER = logging.getLogger(__name__)
+EEV_LUECKE_MAX = 90  # s: so kurz darf Home Assistant/die Integration weg sein, damit die Kompressor-Laufzeit gilt
 
 FAST_BLOCKS = [(4096, 12), (4352, 50), (4608, 28)]
 SLOW_BLOCKS = [  # (Intervall s, Blöcke)
@@ -1590,10 +1591,20 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
             _LOGGER.debug("EEV-Regler: Lesen fehlgeschlagen: %s", err)
             return None
         hz = self.u(REG_FREQ) or 0
+        z = self.eev.z
+        wand = time.time()
         if hz > 0 and self._eev_komp_start is None:
-            self._eev_komp_start = now
+            # Nach Neuladen/Neustart: lief der Kompressor beim letzten Takt schon und ist die Lücke kurz,
+            # die bekannte Laufzeit übernehmen statt erneut die volle Anlaufzeit abzuwarten.
+            alt_start, alt_takt = z.get("komp_start_wand"), z.get("takt_wand")
+            if alt_start and alt_takt and 0 <= wand - alt_takt <= EEV_LUECKE_MAX:
+                self._eev_komp_start = now - (wand - alt_start)
+            else:
+                self._eev_komp_start = now
         elif hz == 0:
             self._eev_komp_start = None
+        z["komp_start_wand"] = None if self._eev_komp_start is None else wand - (now - self._eev_komp_start)
+        z["takt_wand"] = wand
         t = lambda a: s16(self.u(a)) / 10  # noqa: E731
         return Messung(
             t=now, hz=hz, ts=t(4361), te=t(4385), td=t(4359), tc=t(4386), eev=self.u(4376) or 0,
@@ -1657,6 +1668,7 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
             return
         reg.pause_bis = float("inf")  # bis zum Ende dieses Laufs nicht wieder übernehmen
         if not reg.z.get("aktiv"):
+            await self._store.async_save(self.acc)  # Kompressor-Laufzeit für den nächsten Lauf sichern
             return
         for _ in range(2):
             if await self._eev_schreib(32, 3):
