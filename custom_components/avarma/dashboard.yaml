@@ -2411,6 +2411,12 @@ views:
       - number.wp_eev_schliessen_unter_uberhitzung
       - number.wp_eev_heissgas_uberhitzung_mindestens
       - number.wp_eev_heissgas_ab_hier_mehr_offnung
+      - type: section
+        label: Not-Rückgabe an die WP
+      - number.wp_eev_not_ruckgabe_unter_uberhitzung
+      - number.wp_eev_not_ruckgabe_nach
+      - number.wp_eev_not_ruckgabe_pause
+      - type: section
       - switch.wp_eev_regler_lernt
       - button.wp_eev_lernwerte_zurucksetzen
       - switch.wp_techniker_freigabe
