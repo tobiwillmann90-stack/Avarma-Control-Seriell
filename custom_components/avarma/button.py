@@ -86,6 +86,29 @@ class ClockSet(AvarmaEntity, ButtonEntity):
         await set_clock(self.coordinator)
 
 
+class EevReset(AvarmaEntity, ButtonEntity):
+    """Gelernte Reglerwerte und Vorsteuerung des EEV-Reglers auf Standard zurücksetzen."""
+
+    _attr_icon = "mdi:restore"
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    async def async_press(self) -> None:
+        from .eev_regler import BAENDER, STANDARD_FF, STANDARD_KC, STANDARD_TI
+
+        c = self.coordinator
+        c.check_unlocked("T", "EEV-Lernwerte")
+        z = c.eev.z
+        z.update(baender=[{"kc": STANDARD_KC, "ti": STANDARD_TI, "n": 0} for _ in BAENDER], ff=STANDARD_FF,
+                 ff_punkte=[], fits=[])
+        c._store.async_delay_save(lambda: c.acc, 5)
+        c.async_update_listeners()
+        logbook.async_log_entry(self.hass, "Wärmepumpe", "EEV-Regler: Lernwerte zurückgesetzt", DOMAIN)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
     c = hass.data[DOMAIN][entry.entry_id]
-    add([FaultReset(c, "fehler_reset", "Fehler quittieren"), ClockSet(c, "uhr_stellen", "Uhr stellen")])
+    add([FaultReset(c, "fehler_reset", "Fehler quittieren"), ClockSet(c, "uhr_stellen", "Uhr stellen"),
+         EevReset(c, "eev_lernwerte_zuruecksetzen", "EEV-Lernwerte zurücksetzen")])

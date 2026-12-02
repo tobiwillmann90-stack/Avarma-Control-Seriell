@@ -146,6 +146,19 @@ class UebergangSensor(CalcSensor):
     _unrecorded_attributes = frozenset({"verlauf"})
 
 
+EEV_MODUS = {"aus": "Aus", "wp": "WP regelt", "ha": "HA regelt", "test": "Lernversuch"}
+
+
+class EevStatusSensor(CalcSensor):
+    """Status des EEV-Reglers; Lernwerte als Attribute (nicht aufgezeichnet)."""
+
+    _unrecorded_attributes = frozenset({"baender", "letzte_lernergebnisse"})
+
+    @property
+    def available(self) -> bool:
+        return True
+
+
 def _t(c, reg):
     v = c.s(reg)
     return None if v is None or v == -32768 else v / 10
@@ -285,6 +298,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         if key in FIXED_IDS:
             ent.pin(FIXED_IDS[key])
         ents.append(ent)
+    # EEV-Regelung durch HA
+    ents.append(CalcSensor(c, "heissgas_ueberhitzung", "Heißgas-Überhitzung", _kk(4359, 4386), "K", None, MS,
+                           "mdi:thermometer-chevron-up"))
+    ents.append(EevStatusSensor(c, "eev_regler_status", "EEV-Regler Status", lambda c: EEV_MODUS.get(c.eev.modus, c.eev.modus),
+                                icon="mdi:valve", attrs=lambda c: c.eev.info()))
+    ents.append(CalcSensor(c, "eev_regler_soll_wirksam", "EEV-Regler Soll wirksam", lambda c: c.eev.info()["soll_wirksam"],
+                           "K", None, MS, "mdi:target"))
+    ents.append(CalcSensor(c, "eev_regler_stellgrosse", "EEV-Regler Stellgröße", lambda c: c.eev.info()["stellgroesse"],
+                           "P", None, MS, "mdi:valve"))
     ent = CalcSensor(c, "leistung_el", "Leistung elektrisch", lambda c: c.electric_power(), "W",
                      SensorDeviceClass.POWER, MS, "mdi:flash", attrs=_power_attrs)
     ent.pin("sensor.wp_leistung_elektrisch")  # einheitlich wp_…, auch bei umbenanntem Gerät

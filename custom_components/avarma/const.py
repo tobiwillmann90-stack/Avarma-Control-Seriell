@@ -22,7 +22,7 @@ CONF_WEATHER = "weather_entity"  # Wetter mit Stundenprognose (Vorladen vor Fros
 CONF_MODELL = "modell"  # Modell der WP (Werkseinstellungen in der Parameter-Spalte „Werk“)
 CONF_PAGES = "pages"  # wählbare Seiten im Dashboard (Pfad der Ansicht → Name)
 PAGES = {"pv": "PV", "einsparungen": "Einsparungen", "regelung": "Regelung", "uebergang": "Übergangszeit", "kaeltekreis": "Kältekreis",
-         "diagnose": "Diagnose"}
+         "eev": "EEV-Regler", "diagnose": "Diagnose"}
 CONF_PAGES_KNOWN = "pages_known"  # Seiten, die es beim Speichern der Optionen gab – später neue Seiten sind zunächst sichtbar
 PAGES_V1 = ["pv", "einsparungen", "regelung", "kaeltekreis", "diagnose"]  # Seiten vor CONF_PAGES_KNOWN
 

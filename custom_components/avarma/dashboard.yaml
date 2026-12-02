@@ -2340,6 +2340,120 @@ views:
         > ⚠️ Diese Ampel ist eine Orientierungshilfe, keine Diagnose. Arbeiten am Kältekreis (R290!) nur durch einen zertifizierten Fachbetrieb.
       grid_options:
         columns: full
+- title: EEV-Regler
+  path: eev
+  icon: mdi:valve
+  type: sections
+  max_columns: 3
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: EEV-Regelung durch Home Assistant
+    - type: markdown
+      grid_options:
+        columns: full
+      content: >-
+        ⚠️ **Techniker-Funktion.** Home Assistant fährt das Expansionsventil selbst (P32 = 2, Öffnung P33).
+        Zurück an die WP (P32 = 3) geht es bei Abtauen, Ölrückführung, Kompressor aus, Kühlen, Anlauf, unplausiblen
+        Werten, Kommunikationsausfall, Ausschalten, Neuladen und Herunterfahren.
+        **Stürzt Home Assistant ab oder fällt der Rechner bzw. der USB-Stick aus, bleibt das EEV auf der letzten
+        Öffnung stehen**, bis Home Assistant wieder läuft. Einschalten nur mit Techniker-Freigabe.
+    - type: tile
+      entity: switch.wp_eev_regelung_durch_ha
+      name: EEV durch HA
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.wp_eev_regler_status
+      name: Status
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.wp_uberhitzung
+      name: Überhitzung
+      vertical: true
+      grid_options:
+        columns: 3
+    - type: tile
+      entity: sensor.wp_eev_regler_soll_wirksam
+      name: Soll wirksam
+      vertical: true
+      grid_options:
+        columns: 3
+    - type: tile
+      entity: sensor.wp_eev_schritte
+      name: EEV Ist
+      vertical: true
+      grid_options:
+        columns: 3
+    - type: tile
+      entity: sensor.wp_heissgas_uberhitzung
+      name: Heißgas-Überh.
+      vertical: true
+      grid_options:
+        columns: 3
+    - type: markdown
+      grid_options:
+        columns: full
+      content: >-
+        {% set a = state_attr('sensor.wp_eev_regler_status', 'grund') %}{% set s = state_attr('sensor.wp_eev_regler_status', 'schutz') %}
+        **Grund:** {{ a or '–' }}{% if s %} · **Schutz:** {{ s }}{% endif %}
+  - type: grid
+    cards:
+    - type: heading
+      heading: Einstellungen
+    - type: entities
+      entities:
+      - number.wp_eev_soll_uberhitzung
+      - number.wp_eev_mindestoffnung
+      - number.wp_eev_hochstoffnung
+      - number.wp_eev_schliessen_unter_uberhitzung
+      - number.wp_eev_heissgas_uberhitzung_mindestens
+      - number.wp_eev_heissgas_ab_hier_mehr_offnung
+      - switch.wp_eev_regler_lernt
+      - button.wp_eev_lernwerte_zurucksetzen
+      - switch.wp_techniker_freigabe
+    - type: markdown
+      content: |
+        **Gelernt** (Kc = Schritte je K Abweichung, Ti = Nachstellzeit):
+
+        | Frequenz | Kc | Ti | Versuche |
+        |---|---|---|---|
+        {% for b in state_attr('sensor.wp_eev_regler_status', 'baender') or [] -%}
+        | {{ b.hz }} Hz | {{ b.kc }} | {{ b.ti }} s | {{ b.gelernt }} |
+        {% endfor %}
+        Vorsteuerung: {{ state_attr('sensor.wp_eev_regler_status', 'vorsteuerung') }} Schritte je Hz
+  - type: grid
+    cards:
+    - type: heading
+      heading: Verlauf
+    - type: history-graph
+      title: Überhitzung 6 h
+      hours_to_show: 6
+      entities:
+      - sensor.wp_uberhitzung
+      - sensor.wp_eev_regler_soll_wirksam
+      - sensor.wp_heissgas_uberhitzung
+      grid_options:
+        columns: full
+    - type: history-graph
+      title: Ventil und Frequenz 6 h
+      hours_to_show: 6
+      entities:
+      - sensor.wp_eev_schritte
+      - sensor.wp_eev_regler_stellgrosse
+      - sensor.wp_kompressor_frequenz
+      grid_options:
+        columns: full
+    - type: history-graph
+      title: Regler 24 h
+      hours_to_show: 24
+      entities:
+      - sensor.wp_eev_regler_status
+      - binary_sensor.wp_abtauung_aktiv
+      grid_options:
+        columns: full
 - title: Fehler
   path: fehler
   icon: mdi:alert

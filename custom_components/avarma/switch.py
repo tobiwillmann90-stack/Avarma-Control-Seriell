@@ -215,6 +215,39 @@ class HinweisSwitch(AvarmaEntity, SwitchEntity):
         await self._set(False)
 
 
+class EevSwitch(AvarmaEntity, SwitchEntity):
+    """EEV-Regelung durch Home Assistant (Einschalten nur mit Techniker-Freigabe) bzw. Lernen an/aus."""
+
+    def __init__(self, c, key, name, feld: str, icon: str) -> None:
+        super().__init__(c, key, name)
+        self.feld = feld
+        self._attr_icon = icon
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self.coordinator.eev.z.get(self.feld))
+
+    async def async_turn_on(self, **kwargs) -> None:
+        if self.feld == "an":
+            await self.coordinator.async_eev_set(True)
+        else:
+            self.coordinator.eev.z[self.feld] = True
+            self.coordinator._store.async_delay_save(lambda: self.coordinator.acc, 5)
+            self.coordinator.async_update_listeners()
+
+    async def async_turn_off(self, **kwargs) -> None:
+        if self.feld == "an":
+            await self.coordinator.async_eev_set(False)
+        else:
+            self.coordinator.eev.z[self.feld] = False
+            self.coordinator._store.async_delay_save(lambda: self.coordinator.acc, 5)
+            self.coordinator.async_update_listeners()
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
     c = hass.data[DOMAIN][entry.entry_id]
     add([
@@ -229,4 +262,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         UebergangSwitch(c, "uebergangszeit", "Übergangszeit"),
         HinweisSwitch(c, "uz_hinweis", "Übergangszeit Hinweis bestätigt"),
         StufenSwitch(c, "uz_kompressor_stufen", "Kompressor-Stufen"),
+        EevSwitch(c, "eev_regelung_ha", "EEV-Regelung durch HA", "an", "mdi:valve"),
+        EevSwitch(c, "eev_regler_lernen", "EEV-Regler lernt", "lernen", "mdi:school-outline"),
     ])
