@@ -9,7 +9,7 @@ import os
 from homeassistant.components import frontend, persistent_notification
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STARTED
+from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CoreState, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv, entity_registry as er
@@ -356,6 +356,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(async_track_time_interval(hass, _regelung, timedelta(minutes=5)))
     hass.async_create_task(coord.async_regelung_tick())
+
+    # EEV-Regelung durch HA: alle 5 s; beim Start sofort (gibt ein nach Absturz noch manuelles Ventil zurück)
+    @callback
+    def _eev(_now) -> None:
+        hass.async_create_task(coord.async_eev_tick())
+
+    entry.async_on_unload(async_track_time_interval(hass, _eev, timedelta(seconds=5)))
+    hass.async_create_task(coord.async_eev_tick())
+
+    async def _eev_stop(_event) -> None:
+        await coord.async_eev_rueckgabe("Home Assistant wird beendet")
+
+    entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _eev_stop))
     hass.async_create_task(coord.async_uebergang_tick())
     if d.get(CONF_DASHBOARD, True):
         from .dashboard import FILE, async_register_dashboard, async_remove_dashboard, kurznamen, mess_regeln, write_filtered
@@ -379,6 +392,9 @@ async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    coord_alt: AvarmaCoordinator | None = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    if coord_alt is not None:  # hat HA das EEV, zuerst an die WP zurückgeben
+        await coord_alt.async_eev_rueckgabe("Integration wird neu geladen oder entladen")
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if ok:
         coord: AvarmaCoordinator = hass.data[DOMAIN].pop(entry.entry_id)

@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_BATTERY_INVERT, CONF_MODELL, CONF_BATTERY_SENSOR, CONF_GRID_SENSOR, CONF_OUTDOOR_SENSOR, CONF_ROOM_SENSORS, CONF_WEATHER, CONF_NOTIFY, CONF_TECH_CODE, CONF_TECH_SWITCH, DOMAIN, DRV, ERR, ERR_INFO, FAULT_BITS, REG_DRV, REG_FAULTS, REG_FREQ,
     REG_HIST, REG_R290_ALARM, REG_R290_KONZ, REG_STARTS, REG_DEFROSTS, UNLOCK_MINUTES, USER_CODE, REG_ON, REG_MODE,
+    REG_OIL, REG_OUTPUTS, REG_STATUS,
 )
 from .modbus import AvarmaModbus, ModbusError
 from . import const as _const
@@ -1563,6 +1564,108 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
             raise HomeAssistantError(f"{what} wurde NICHT geändert. Zuerst den Techniker-Code eingeben.")
         if level == "U" and not self.user_unlocked:
             raise HomeAssistantError(f"{what} wurde NICHT geändert. Zuerst den Benutzer-Code (99) oder Techniker-Code eingeben.")
+
+    # ------------------------------------------------------------ EEV-Regelung durch HA (eev_regler.py)
+    @property
+    def eev(self):
+        """Regler-Objekt (Zustand dauerhaft in acc['eev'])."""
+        if getattr(self, "_eev", None) is None:
+            from .eev_regler import EevRegler
+
+            self._eev = EevRegler(self.acc.setdefault("eev", {}))
+            self._eev_lauf = False
+            self._eev_komp_start: float | None = None
+        return self._eev
+
+    async def _eev_lesen(self, now: float):
+        """Kleiner Block alle 5 s: Status, Ausgänge, Temperaturen, Drücke, Frequenz, EEV; P32/P33; Ölrückführung."""
+        from .eev_regler import Messung
+
+        try:
+            for start, count in ((REG_STATUS, 33), (REG_OIL, 1), (addr(32), 2)):
+                vals = await self.client.read_holding(start, count)
+                for i, v in enumerate(vals):
+                    self.regs[start + i] = v
+        except ModbusError as err:
+            _LOGGER.debug("EEV-Regler: Lesen fehlgeschlagen: %s", err)
+            return None
+        hz = self.u(REG_FREQ) or 0
+        if hz > 0 and self._eev_komp_start is None:
+            self._eev_komp_start = now
+        elif hz == 0:
+            self._eev_komp_start = None
+        t = lambda a: s16(self.u(a)) / 10  # noqa: E731
+        return Messung(
+            t=now, hz=hz, ts=t(4361), te=t(4385), td=t(4359), tc=t(4386), eev=self.u(4376) or 0,
+            p32=self.u(addr(32)), heizen=bool((self.u(REG_OUTPUTS) or 0) & 1), abtauen=bool((self.u(REG_STATUS) or 0) & 16),
+            oelrueck=bool((self.u(REG_OIL) or 0) & 1),
+            komp_seit=0.0 if self._eev_komp_start is None else now - self._eev_komp_start)
+
+    async def _eev_schreib(self, p: int, wert: int) -> bool:
+        try:
+            await self.client.write_register(addr(p), int(wert))
+        except ModbusError as err:
+            _LOGGER.warning("EEV-Regler: P%02d = %s schreiben fehlgeschlagen: %s", p, wert, err)
+            return False
+        self.regs[addr(p)] = int(wert)
+        self.zaehle_schreiben(addr(p), "EEV-Regler")
+        return True
+
+    async def async_eev_tick(self) -> None:
+        """Alle 5 s (nur wenn eingeschaltet oder HA das Ventil noch hat)."""
+        reg = self.eev
+        if self._eev_lauf or (not reg.z.get("an") and not reg.z.get("aktiv") and reg.modus == "aus"):
+            return
+        self._eev_lauf = True
+        try:
+            now = time.monotonic()
+            m = await self._eev_lesen(now)
+            out = reg.schritt(m, now)
+            if "p33" in out and not await self._eev_schreib(33, out["p33"]):
+                reg.geschrieben, reg.schreib_t = None, -1e9  # beim nächsten Takt erneut
+                if "p32" in out and out["p32"] == 2:
+                    out.pop("p32")
+                    reg.uebernahme_fehlgeschlagen(now)
+            if "p32" in out and not await self._eev_schreib(32, out["p32"]):
+                if out["p32"] == 3:
+                    reg.rueckgabe_offen = True  # beim nächsten erfolgreichen Lesen erneut
+                    reg.z["aktiv"] = True
+                else:
+                    reg.uebernahme_fehlgeschlagen(now)
+            for text in reg.meldungen:
+                _LOGGER.info(text)
+                logbook.async_log_entry(self.hass, "Wärmepumpe", text, DOMAIN)
+            if reg.meldungen or out:
+                self._store.async_delay_save(lambda: self.acc, 30)
+            reg.meldungen.clear()
+            self.async_update_listeners()
+        finally:
+            self._eev_lauf = False
+
+    async def async_eev_set(self, an: bool) -> None:
+        if an:
+            self.check_unlocked("T", "EEV-Regelung durch Home Assistant")
+        self.eev.z["an"] = an
+        self._store.async_delay_save(lambda: self.acc, 5)
+        logbook.async_log_entry(self.hass, "Wärmepumpe", f"EEV-Regelung durch Home Assistant {'ein' if an else 'aus'}geschaltet", DOMAIN)
+        await self.async_eev_tick()  # Ausschalten gibt sofort an die WP zurück
+
+    async def async_eev_rueckgabe(self, grund: str) -> None:
+        """Beim Neuladen/Herunterfahren: Hat HA das Ventil, sofort P32 = 3 (zwei Versuche)."""
+        reg = getattr(self, "_eev", None)
+        if reg is None:
+            return
+        reg.pause_bis = float("inf")  # bis zum Ende dieses Laufs nicht wieder übernehmen
+        if not reg.z.get("aktiv"):
+            return
+        for _ in range(2):
+            if await self._eev_schreib(32, 3):
+                reg.z["aktiv"] = False
+                reg.modus, reg.grund = "wp", grund
+                _LOGGER.info("EEV-Regelung zurück an die WP: %s", grund)
+                logbook.async_log_entry(self.hass, "Wärmepumpe", f"EEV-Regelung zurück an die WP: {grund}", DOMAIN)
+                break
+        await self._store.async_save(self.acc)
 
     async def async_shutdown_store(self) -> None:
         if self._unlock_cb:

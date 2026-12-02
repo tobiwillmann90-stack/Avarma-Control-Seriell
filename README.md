@@ -25,6 +25,10 @@ Komplette Einbindung einer **Avarma (Hofman Energy) R290 Monoblock-Wärmepumpe**
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.5.0
+
+- **EEV-Regelung durch Home Assistant (optional, Techniker-Funktion, auf eigene Gefahr):** Home Assistant fährt das Expansionsventil selbst. Ein PI-Regler hält die Sauggas-Überhitzung, eine Vorsteuerung nach Kompressorfrequenz fängt Laständerungen ab, und der Regler lernt seine Werte selbst. Hintergrund: Die eingebaute Regelung schwingt im 20-Minuten-Takt zwischen Mindestöffnung und weit offen (Überhitzung 1–15 K). Neue Dashboard-Seite **„EEV-Regler“**. Siehe [EEV-Regelung durch Home Assistant](#eev-regelung-durch-home-assistant-optional-techniker-funktion-auf-eigene-gefahr). ⚠️ An echter Anlage noch nicht erprobt.
+
 ### Neu in 1.4.2
 
 - **USB-Stick: kleine Abfragen.** Am USB-Stick wurde beobachtet, dass sich die Schnittstelle der WP bei einer langen Antwort (60 Register, 125 Byte) aufhängt und danach endlos sendet, bis die WP stromlos gemacht wird. Am USB-Stick wird jetzt in Stücken von höchstens 30 Registern gelesen. Sendet die WP trotzdem endlos, erkennt die Integration das, schreibt eine Warnung ins Protokoll und sendet nicht in den belegten Bus.
@@ -556,6 +560,29 @@ Welcher Fühler gerade zählt, steht im Status.
 **Bewusst nicht dabei:** Pumpe (P58/P59/P20) – mehr Durchfluss hilft nur wenig, weniger Durchfluss schadet eher; **P46** (Mindestfrequenz) – Hofman nennt 35 Hz, darunter steigt das Risiko für Ölrückführung und Schmierung.
 
 Entitäten: `switch.wp_ubergangszeit`, `switch.wp_uz_hinweis_bestatigt`, `select.wp_uz_aussenfuehler`, `number.wp_uz_ab`, `number.wp_uz_hyst`, `number.wp_uz_p60|p45|p114`, `number.wp_uz_normal_p60|p45|p114`, `switch.wp_uz_kompressor_stufen`, `number.wp_uz_s1_ab…s4_ab`, `number.wp_uz_s1_hz…s4_hz`, `number.wp_uz_kalt_hz`, `sensor.wp_ubergangszeit_status` (Attribute: Außentemperatur, Quelle, Ist-/Übergangs-/Normalwerte, `verlauf` – nicht im Recorder gespeichert).
+
+### EEV-Regelung durch Home Assistant (optional, Techniker-Funktion, auf eigene Gefahr)
+
+Die WP regelt ihr Expansionsventil (EEV) normalerweise selbst (P32 = 3, Sauggas-Überhitzung). An der getesteten Anlage arbeiten dabei ihr langsamer Überhitzungsregler (P89 = 1, P90 = 0) und die Heißgas-Überwachung (P76) gegeneinander: Das EEV fährt im 20-Minuten-Takt bis zur Mindestöffnung P64 und wieder auf, die Überhitzung pendelt zwischen 1 und 15 K. Ein Drittel der Zeit lag sie bei ≤ 2 K, ein Viertel bei ≥ 10 K.
+
+Mit dem Schalter **EEV-Regelung durch HA** übernimmt Home Assistant das Ventil über den manuellen Modus der WP (P32 = 2, Öffnung P33).
+
+| Baustein | Was er tut |
+|---|---|
+| **Abfrage** | alle 5 s ein kleiner Block (Temperaturen, Drücke, Frequenz, EEV, Status, P32/P33) |
+| **PI-Regler** | Regelgröße: Sauggas-Überhitzung = Ts − Verdampfungstemperatur (beides von der WP). Soll einstellbar (Standard 4,5 K) |
+| **Vorsteuerung** | Frequenzänderung → sofort passende Öffnungsänderung (Schritte je Hz, wird gelernt) |
+| **Schutz** | Überhitzung unter *Schließen unter* (1,5 K) → zügig schließen. Heißgas-Überhitzung (Td − Kondensation) unter *mindestens* (12 K) → Soll anheben. Td über *ab hier mehr Öffnung* (90 °C) → Soll absenken. Mindest- und Höchstöffnung. Bleibt die Überhitzung 60 s unter 0,5 K: **Not-Rückgabe** an die WP, 10 min Pause |
+| **Lernen** | Im ruhigen Betrieb höchstens alle 2 h ein Sprungversuch: 15 Schritte zu (die sichere Richtung), 6 min halten, wieder auf. Daraus Strecke (K je Schritt), Totzeit und Zeitkonstante, PI-Werte nach SIMC – getrennt für 4 Frequenzbereiche, behutsam gemittelt (höchstens Faktor 1,5 je Versuch). Abbruch bei Frequenzänderung, zu kleiner oder zu großer Überhitzung |
+| **Schreiben** | P33 höchstens alle 30 s und nur bei mindestens 2 Schritten Änderung. Folgt die Ist-Öffnung dem geschriebenen Wert 90 s lang nicht, wird zurückgegeben |
+
+**Zurück an die WP (P32 = 3)** geht es bei: Abtauen, Ölrückführung, Kompressor aus (< 20 Hz), nicht im Heizbetrieb (Kühlen), den ersten 5 min nach Kompressorstart, unplausiblen Werten, Kommunikationsausfall (sobald wieder geschrieben werden kann), Ausschalten des Schalters, Neuladen der Integration und Herunterfahren von Home Assistant. Findet die Integration beim Start P32 = 2 vor, obwohl sie das Ventil zuletzt hatte (Absturz), gibt sie sofort zurück. Ein von Hand gesetztes P32 = 2 übernimmt sie nicht. Wird P32 während der Regelung von außen umgestellt, schaltet sie sich aus.
+
+> ⚠️ **Restrisiko:** Stürzt Home Assistant ab, fällt der Rechner aus oder wird der USB-Stick bzw. das Gateway getrennt, kann niemand mehr P32 = 3 schreiben. **Das EEV bleibt dann auf der letzten Öffnung stehen**, bis Home Assistant wieder läuft. Ein eigener Watchdog (z. B. ein ESP, der P32 = 3 schreibt, wenn Home Assistant schweigt) wäre die Abhilfe.
+
+> ⚠️ **Schreibvorgänge:** Der Regler schreibt P33 bis zu 120-mal pro Stunde (in der Simulation etwa 60-mal). Ob die WP P33 dauerhaft speichert (Verschleiß des Speichers) ist nicht bekannt. Die Zahl steht auf der Diagnose-Seite unter „Schreibvorgänge“ (Herkunft „EEV-Regler“).
+
+Einschalten und Einstellungen ändern nur mit **Techniker-Freigabe**. Entitäten: `switch.wp_eev_regelung_durch_ha`, `switch.wp_eev_regler_lernt`, `sensor.wp_eev_regler_status` (Grund, Schutz, Lernwerte als Attribute), `sensor.wp_eev_regler_soll_wirksam`, `sensor.wp_eev_regler_stellgrosse`, `sensor.wp_heissgas_uberhitzung`, `number.wp_eev_*`, `button.wp_eev_lernwerte_zurucksetzen`.
 
 ### Uhr der Wärmepumpe – nur am Display stellbar
 Die Uhr der Wärmepumpe lässt sich **nur direkt am Display** stellen. Über Modbus bestätigt die Steuerung zwar das Schreiben der Uhrzeit (Register 4106/4107), übernimmt sie aber nicht. Getestet an Platine 23557 / Software 1518 mit Funktion 0x06 und 0x10.

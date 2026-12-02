@@ -7,6 +7,7 @@ from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from homeassistant.util import slugify
@@ -68,6 +69,44 @@ class PriceNumber(AvarmaEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         self.coordinator.set_price(self.pkey, value)
+
+
+class EevNumber(AvarmaEntity, NumberEntity):
+    """Einstellungen des EEV-Reglers (nur in Home Assistant gespeichert; Ändern mit Techniker-Freigabe)."""
+
+    _attr_mode = NumberMode.BOX
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, c, feld: str) -> None:
+        from .eev_regler import EINST
+
+        name, unit, mn, mx, step, _ = EINST[feld]
+        super().__init__(c, f"eev_{feld}", f"EEV {name}")
+        self.feld = feld
+        self._attr_native_min_value, self._attr_native_max_value, self._attr_native_step = mn, mx, step
+        self._attr_native_unit_of_measurement = unit
+        self._attr_icon = "mdi:valve"
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self):
+        return self.coordinator.eev.z["einst"].get(self.feld)
+
+    async def async_set_native_value(self, value: float) -> None:
+        self.coordinator.check_unlocked("T", f"EEV {self.name}")
+        e = self.coordinator.eev.z["einst"]
+        if self.feld == "min_oeffnung" and value >= e["max_oeffnung"] - 20:
+            raise HomeAssistantError("Mindestöffnung muss mindestens 20 Schritte unter der Höchstöffnung liegen.")
+        if self.feld == "max_oeffnung" and value <= e["min_oeffnung"] + 20:
+            raise HomeAssistantError("Höchstöffnung muss mindestens 20 Schritte über der Mindestöffnung liegen.")
+        e[self.feld] = value
+        self.coordinator._store.async_delay_save(lambda: self.coordinator.acc, 5)
+        self.coordinator.async_update_listeners()
+        logbook.async_log_entry(self.hass, "Wärmepumpe", f"EEV-Regler: {self.name} auf {value:g} gesetzt", DOMAIN,
+                                self.entity_id)
 
 
 class RegelSollNumber(AvarmaEntity, NumberEntity):
@@ -180,5 +219,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         + [PriceNumber(c, k, n, u, mx, st, mn, prefix="") for k, n, u, mn, mx, st, _d in HAUS]
         + [RegelSollNumber(c, "regelung_raum_soll", "Regelung Raum-Soll", "soll", 22.0, 15, 26, 0.1, "°C", "mdi:home-thermometer"),
            RegelSollNumber(c, "regelung_max", "Regelung max. Verschiebung", "max", 5.0, 2, 10, 0.5, "K", "mdi:arrow-expand-vertical")]
+        + [EevNumber(c, f) for f in ("soll", "min_oeffnung", "max_oeffnung", "sh_min", "dsh_min", "td_hoch")]
         + _rg_fein_numbers(c)
         + _uz_numbers(c))
