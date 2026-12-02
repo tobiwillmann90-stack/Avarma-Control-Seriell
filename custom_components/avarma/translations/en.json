@@ -3,6 +3,22 @@
     "step": {
       "user": {
         "title": "Connect Avarma heat pump",
+        "description": "How is the heat pump (COMM3, 9600 8N1) connected?",
+        "menu_options": {
+          "network": "RS485 gateway on the network (IP)",
+          "serial": "USB RS485 adapter directly on the Home Assistant host (/dev/tty…)"
+        }
+      },
+      "reconfigure": {
+        "title": "Change connection",
+        "description": "Choose the new connection type. Options, counters and history are kept.",
+        "menu_options": {
+          "reconfigure_network": "RS485 gateway on the network (IP)",
+          "reconfigure_serial": "USB RS485 adapter directly on the Home Assistant host (/dev/tty…)"
+        }
+      },
+      "network": {
+        "title": "Connect Avarma heat pump",
         "description": "RS485-to-Ethernet gateway on COMM3 of the heat pump (9600 8N1). Transparent mode → 'RTU over TCP', Modbus TCP gateway mode → 'Modbus TCP'.",
         "data": {
           "host": "Gateway IP address",
@@ -11,7 +27,16 @@
           "protocol": "Protocol"
         }
       },
-      "reconfigure": {
+      "serial": {
+        "title": "USB RS485 adapter",
+        "description": "RS485 adapter on COMM3 of the heat pump (A to A, B to B). Prefer the stable name under /dev/serial/by-id/…, /dev/ttyUSB0 may change after a reboot. Heat pump default: 9600 baud, slave 1. With Docker the device must be passed into the container (--device).",
+        "data": {
+          "device": "Serial port",
+          "baudrate": "Baud rate",
+          "slave": "Slave ID (default 1)"
+        }
+      },
+      "reconfigure_network": {
         "title": "Change connection",
         "description": "New gateway IP address, port, slave ID or protocol. Options, counters and history are kept.",
         "data": {
@@ -20,10 +45,20 @@
           "slave": "Slave ID (default 1)",
           "protocol": "Protocol"
         }
+      },
+      "reconfigure_serial": {
+        "title": "Change connection",
+        "description": "New serial port, baud rate or slave ID. Options, counters and history are kept.",
+        "data": {
+          "device": "Serial port",
+          "baudrate": "Baud rate",
+          "slave": "Slave ID (default 1)"
+        }
       }
     },
     "error": {
-      "cannot_connect": "No answer from the heat pump. Check protocol, IP/port, A/B wiring and 9600 8N1 on the gateway."
+      "cannot_connect": "No answer from the heat pump. Check protocol, IP/port, A/B wiring and 9600 8N1 on the gateway.",
+      "cannot_connect_serial": "No answer on the serial port. Check device path, permissions (Docker: --device), A/B wiring, baud rate and slave ID; the port must not be used by another program (e.g. Modbus integration, ser2net). Details in the log."
     },
     "abort": {
       "already_configured": "This heat pump is already configured.",

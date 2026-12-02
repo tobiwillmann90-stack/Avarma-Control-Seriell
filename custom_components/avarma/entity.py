@@ -40,7 +40,7 @@ class AvarmaEntity(CoordinatorEntity[AvarmaCoordinator]):
             manufacturer=MANUFACTURER,
             model="R290 Monoblock (Modbus)",
             sw_version=str(coordinator.u(4615) or ""),
-            configuration_url="https://github.com/KaHu85/HA-Hofman-Energy-Dashboard-avarma-heatpump",
+            configuration_url="https://github.com/tobiwillmann90-stack/Avarma-Control-Seriell",
         )
 
     def pin(self, entity_id: str) -> None:

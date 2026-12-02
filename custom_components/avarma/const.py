@@ -5,6 +5,8 @@ MANUFACTURER = "Hofman Energy / Avarma"
 
 CONF_SLAVE = "slave"
 CONF_PROTOCOL = "protocol"
+CONF_DEVICE = "device"  # serielle Schnittstelle (USB-RS485-Stick), z. B. /dev/serial/by-id/usb-…
+CONF_BAUDRATE = "baudrate"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_TECH_CODE = "tech_code"
 CONF_NOTIFY = "notify_service"

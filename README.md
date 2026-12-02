@@ -2,7 +2,9 @@
 
 # Avarma R290 Wärmepumpe in Home Assistant
 
-Komplette Einbindung einer **Avarma (Hofman Energy) R290 Monoblock-Wärmepumpe** in Home Assistant über Modbus/RS485. Es braucht kein ESPHome und keine Cloud: Ein RS485-Ethernet-Gateway hängt an der Wärmepumpe, Home Assistant liest und schreibt direkt.
+> 🔀 **Fork** von [KaHu85/HA-Hofman-Energy-Dashboard-avarma-heatpump](https://github.com/KaHu85/HA-Hofman-Energy-Dashboard-avarma-heatpump) (KaHu85) mit zusätzlicher **direkter USB-RS485-Anbindung** (`/dev/ttyUSB…`, ab 1.4.0). Alles andere entspricht dem Original – vielen Dank an KaHu85!
+
+Komplette Einbindung einer **Avarma (Hofman Energy) R290 Monoblock-Wärmepumpe** in Home Assistant über Modbus/RS485. Es braucht kein ESPHome und keine Cloud: Ein RS485-Ethernet-Gateway **oder ein USB-RS485-Stick** hängt an der Wärmepumpe, Home Assistant liest und schreibt direkt.
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/D6C72A89GR)
 
@@ -22,6 +24,10 @@ Komplette Einbindung einer **Avarma (Hofman Energy) R290 Monoblock-Wärmepumpe**
 > Andere Leistungsgrößen und Softwarestände sollten mit demselben Regler ähnlich funktionieren, sind aber **nicht getestet**. Deine Werte siehst du nach der Installation im Dashboard unter **Diagnose** („WP Software Platine“). Über Rückmeldungen mit Modell und Softwarestand freue ich mich.
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
+
+### Neu in 1.4.0
+
+- **USB-RS485-Stick direkt am Home-Assistant-Rechner:** Beim Hinzufügen wählst du jetzt zwischen **Gateway im Netzwerk** und **USB-RS485-Stick** (`/dev/ttyUSB0`, `/dev/serial/by-id/…`). Kein `ser2net` mehr nötig, keine zusätzliche Bibliothek. Vorhandene Schnittstellen werden vorgeschlagen, die Baudrate ist wählbar (Werk: 9600). Über **Neu konfigurieren** lässt sich eine bestehende Installation zwischen Netzwerk und USB umstellen, Optionen, Zähler und Verläufe bleiben erhalten. Siehe [4.2](#42-wärmepumpe-hinzufügen). ⚠️ Mit echten Sticks noch wenig getestet, Rückmeldungen willkommen.
 
 ### Neu in 1.3.2
 
@@ -126,9 +132,10 @@ Welche Seiten das Dashboard zeigt, entscheidest du selbst – **jederzeit**, nic
 |---|---|
 | Avarma / Hofman R290 Monoblock | getestet: 9 kW |
 | **RS485 ↔ Ethernet-Gateway** | getestet: **USR-TCP232-304**. Möglich sind auch Elfin EW11/EW11A (WLAN) oder Waveshare RS485 TO ETH |
+| *oder* **USB-RS485-Stick** (ab 1.4.0) | direkt am Home-Assistant-Rechner, z. B. mit FTDI-, CH340- oder CP2102-Chip und automatischer Richtungsumschaltung |
 | 2-adrige Leitung (verdrillt) | A/B, optional GND |
 
-> **USB-RS485-Stick:** Die Integration spricht nur über das Netzwerk (Modbus TCP / RTU over TCP). Ein USB-Stick geht nur mit einem Umweg wie `ser2net`, deshalb ist ein Gateway die einfachere Lösung.
+> **USB-RS485-Stick:** Ab 1.4.0 direkt möglich (siehe [4.2](#42-wärmepumpe-hinzufügen)). Der Stick muss in der Nähe des Home-Assistant-Rechners sein; für längere Wege ist die verdrillte RS485-Leitung bis zur Wärmepumpe kein Problem (bis mehrere hundert Meter). Abschnitt 3 (Gateway einrichten) entfällt dann.
 > ⚠️ **Nicht** geeignet: USB-RS232-Adapter mit passivem RS232→RS485-Wandler (z. B. „STM485S“) und reine USB-TTL-Adapter. Die liefern kein Signal.
 
 ## 2. Anschluss an der Wärmepumpe
@@ -187,10 +194,10 @@ Voraussetzungen: Home Assistant ab 2025.1 und [HACS](https://hacs.xyz/docs/use/)
 
 ### 4.1 Integration über HACS installieren
 
-[![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=KaHu85&repository=HA-Hofman-Energy-Dashboard-avarma-heatpump&category=integration)
+[![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tobiwillmann90-stack&repository=Avarma-Control-Seriell&category=integration)
 
 1. Auf den Button klicken, die eigene Home-Assistant-Instanz bestätigen und in HACS **Herunterladen** wählen.
-   Ohne Button: HACS → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/KaHu85/HA-Hofman-Energy-Dashboard-avarma-heatpump`, Typ *Integration* → hinzufügen, dann „Avarma Wärmepumpe“ suchen und herunterladen.
+   Ohne Button: HACS → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/tobiwillmann90-stack/Avarma-Control-Seriell`, Typ *Integration* → hinzufügen, dann „Avarma Wärmepumpe“ suchen und herunterladen.
 2. Home Assistant **neu starten**.
 
 <details><summary>Manuell ohne HACS</summary>
@@ -203,16 +210,24 @@ Den Ordner `custom_components/avarma` aus diesem Repository nach `<config>/custo
 [![Integration hinzufügen](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=avarma)
 
 1. Auf den Button klicken oder: Einstellungen → Geräte & Dienste → **Integration hinzufügen** → „Avarma Wärmepumpe“.
-2. Eintragen:
+2. Verbindungsart wählen: **RS485-Gateway im Netzwerk** oder **USB-RS485-Stick**.
+3. **Gateway** – eintragen:
    - **IP-Adresse** des Gateways
    - **Port:** `502`
    - **Slave-ID:** `1`
    - **Protokoll:** *RTU over TCP* (Gateway transparent, wie in Abschnitt 3) bzw. *Modbus TCP*, wenn dein Gateway selbst umsetzt
-3. Beim Speichern wird die Verbindung geprüft. Klappt das nicht: Protokoll, A/B-Verdrahtung und 9600 8N1 am Gateway kontrollieren.
+
+   **USB-Stick** – eintragen:
+   - **Serielle Schnittstelle:** aus der Liste wählen oder eintippen. Am besten den festen Namen unter `/dev/serial/by-id/…` nehmen; `/dev/ttyUSB0` kann nach einem Neustart oder mit einem zweiten Stick plötzlich ein anderes Gerät sein.
+   - **Baudrate:** `9600` (Werk)
+   - **Slave-ID:** `1`
+4. Beim Speichern wird die Verbindung geprüft. Klappt das nicht: Protokoll bzw. Schnittstelle, A/B-Verdrahtung und 9600 8N1 kontrollieren.
+
+> **USB-Stick unter Docker:** Home Assistant OS und Supervised reichen USB-Geräte automatisch durch. Bei Home Assistant Container das Gerät mit `--device /dev/serial/by-id/…` (bzw. `devices:` in docker-compose) in den Container geben. Der Stick darf nicht gleichzeitig von einem anderen Programm benutzt werden (Modbus-Integration, `ser2net`, Node-RED …), die Integration sperrt ihn exklusiv.
 
 > Es darf **nur ein** System gleichzeitig die Wärmepumpe über das Gateway abfragen. Zwei Abfragen auf demselben Bus stören sich gegenseitig.
 
-> **IP oder Port später ändern:** Einstellungen → Geräte & Dienste → Avarma Wärmepumpe → beim Eintrag ⋮ → **Neu konfigurieren**. Die aktuellen Werte sind vorausgefüllt und lassen sich anpassen. Optionen, Zähler und Verläufe bleiben erhalten.
+> **IP, Port oder Schnittstelle später ändern** (auch von Gateway auf USB-Stick und zurück): Einstellungen → Geräte & Dienste → Avarma Wärmepumpe → beim Eintrag ⋮ → **Neu konfigurieren** → Verbindungsart wählen. Die aktuellen Werte sind vorausgefüllt und lassen sich anpassen. Optionen, Zähler und Verläufe bleiben erhalten.
 
 | ⋮ → Neu konfigurieren | Verbindung ändern |
 |---|---|
