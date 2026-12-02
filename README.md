@@ -2,6 +2,8 @@
 
 # Avarma R290 Wärmepumpe in Home Assistant
 
+> 🔀 **Fork** von [KaHu85/HA-Hofman-Energy-Dashboard-avarma-heatpump](https://github.com/KaHu85/HA-Hofman-Energy-Dashboard-avarma-heatpump) (KaHu85) mit zusätzlicher **direkter USB-RS485-Anbindung** (`/dev/ttyUSB…`, ab 1.4.0). Alles andere entspricht dem Original – vielen Dank an KaHu85!
+
 Komplette Einbindung einer **Avarma (Hofman Energy) R290 Monoblock-Wärmepumpe** in Home Assistant über Modbus/RS485. Es braucht kein ESPHome und keine Cloud: Ein RS485-Ethernet-Gateway **oder ein USB-RS485-Stick** hängt an der Wärmepumpe, Home Assistant liest und schreibt direkt.
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/D6C72A89GR)
@@ -192,10 +194,10 @@ Voraussetzungen: Home Assistant ab 2025.1 und [HACS](https://hacs.xyz/docs/use/)
 
 ### 4.1 Integration über HACS installieren
 
-[![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=KaHu85&repository=HA-Hofman-Energy-Dashboard-avarma-heatpump&category=integration)
+[![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tobiwillmann90-stack&repository=Avarma-Control-Seriell&category=integration)
 
 1. Auf den Button klicken, die eigene Home-Assistant-Instanz bestätigen und in HACS **Herunterladen** wählen.
-   Ohne Button: HACS → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/KaHu85/HA-Hofman-Energy-Dashboard-avarma-heatpump`, Typ *Integration* → hinzufügen, dann „Avarma Wärmepumpe“ suchen und herunterladen.
+   Ohne Button: HACS → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/tobiwillmann90-stack/Avarma-Control-Seriell`, Typ *Integration* → hinzufügen, dann „Avarma Wärmepumpe“ suchen und herunterladen.
 2. Home Assistant **neu starten**.
 
 <details><summary>Manuell ohne HACS</summary>
