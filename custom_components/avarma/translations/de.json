@@ -3,6 +3,22 @@
     "step": {
       "user": {
         "title": "Avarma Wärmepumpe verbinden",
+        "description": "Wie ist die Wärmepumpe (COMM3, 9600 8N1) angeschlossen?",
+        "menu_options": {
+          "network": "RS485-Gateway im Netzwerk (IP)",
+          "serial": "USB-RS485-Stick direkt am Home-Assistant-Rechner (/dev/tty…)"
+        }
+      },
+      "reconfigure": {
+        "title": "Verbindung ändern",
+        "description": "Neue Verbindungsart wählen. Optionen, Zähler und Verläufe bleiben erhalten.",
+        "menu_options": {
+          "reconfigure_network": "RS485-Gateway im Netzwerk (IP)",
+          "reconfigure_serial": "USB-RS485-Stick direkt am Home-Assistant-Rechner (/dev/tty…)"
+        }
+      },
+      "network": {
+        "title": "Avarma Wärmepumpe verbinden",
         "description": "RS485-Ethernet-Gateway an COMM3 der Wärmepumpe (9600 8N1). Transparent-Modus → „RTU over TCP“, Modbus-TCP-Gateway-Modus → „Modbus TCP“.",
         "data": {
           "host": "IP-Adresse des Gateways",
@@ -11,7 +27,16 @@
           "protocol": "Protokoll"
         }
       },
-      "reconfigure": {
+      "serial": {
+        "title": "USB-RS485-Stick",
+        "description": "RS485-Stick an COMM3 der Wärmepumpe (A an A, B an B). Am besten den festen Namen unter /dev/serial/by-id/… wählen, /dev/ttyUSB0 kann sich nach einem Neustart ändern. Wärmepumpe ab Werk: 9600 Baud, Slave 1. Unter Docker muss das Gerät in den Container durchgereicht werden (--device).",
+        "data": {
+          "device": "Serielle Schnittstelle",
+          "baudrate": "Baudrate",
+          "slave": "Slave-ID (Werk: 1)"
+        }
+      },
+      "reconfigure_network": {
         "title": "Verbindung ändern",
         "description": "Neue IP-Adresse, Port, Slave-ID oder Protokoll des Gateways. Optionen, Zähler und Verläufe bleiben erhalten.",
         "data": {
@@ -20,10 +45,20 @@
           "slave": "Slave-ID (Werk: 1)",
           "protocol": "Protokoll"
         }
+      },
+      "reconfigure_serial": {
+        "title": "Verbindung ändern",
+        "description": "Neue serielle Schnittstelle, Baudrate oder Slave-ID. Optionen, Zähler und Verläufe bleiben erhalten.",
+        "data": {
+          "device": "Serielle Schnittstelle",
+          "baudrate": "Baudrate",
+          "slave": "Slave-ID (Werk: 1)"
+        }
       }
     },
     "error": {
-      "cannot_connect": "Keine Antwort der Wärmepumpe. Protokoll, IP/Port, A/B-Verdrahtung und 9600 8N1 am Gateway prüfen."
+      "cannot_connect": "Keine Antwort der Wärmepumpe. Protokoll, IP/Port, A/B-Verdrahtung und 9600 8N1 am Gateway prüfen.",
+      "cannot_connect_serial": "Keine Antwort über die serielle Schnittstelle. Gerätepfad, Zugriffsrechte (unter Docker: --device), A/B-Verdrahtung, Baudrate und Slave-ID prüfen; die Schnittstelle darf nicht von einem anderen Programm (z. B. Modbus-Integration, ser2net) benutzt werden. Details im Protokoll."
     },
     "abort": {
       "already_configured": "Diese Wärmepumpe ist bereits eingerichtet.",

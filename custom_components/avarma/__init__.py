@@ -23,7 +23,7 @@ from .const import (
     STATIC_URL,
 )
 from .coordinator import AvarmaCoordinator
-from .modbus import AvarmaModbus
+from .modbus import client_from_config
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -236,7 +236,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _LOGGER.info("%s Einträge der alten YAML-Version aus der Entitäten-Registry entfernt", removed)
 
     d = {**entry.data, **entry.options}
-    client = AvarmaModbus(d[CONF_HOST], d[CONF_PORT], d[CONF_SLAVE], d[CONF_PROTOCOL])
+    client = client_from_config(d)
     coord = AvarmaCoordinator(hass, entry, client, int(d.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN)))
     await coord.async_load_store()
     if not coord.acc and "recorder" in hass.config.components:
