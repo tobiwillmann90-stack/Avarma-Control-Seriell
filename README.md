@@ -25,6 +25,11 @@ Komplette Einbindung einer **Avarma (Hofman Energy) R290 Monoblock-Wärmepumpe**
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.5.2 / 1.5.3
+
+- **EEV-Seite:** Kachel „Modus“, darunter „Status: …“.
+- **EEV-Regler lernt auch bei unruhigem Betrieb:** Ein Lernversuch startet jetzt, wenn die Überhitzung 5 min lang höchstens ±1,5 K vom Soll abweicht und im Mittel höchstens 0,5 K (vorher: höchstens ±0,8 K – an der Anlage praktisch nie erreicht) und die Frequenz sich um höchstens 4 Hz ändert. Abbruch erst bei 6 Hz Frequenzänderung.
+
 ### Neu in 1.5.1
 
 - **EEV-Regler: Not-Rückgabe einstellbar** – Schwelle (0–3 K), Dauer (10–600 s) und Pause danach (1–240 min). Die Schwelle muss unter „Schließen unter Überhitzung“ liegen. Mit 0,3 K Hysterese, damit Messrauschen an der Schwelle die Zeit nicht ständig zurücksetzt.
@@ -577,7 +582,7 @@ Mit dem Schalter **EEV-Regelung durch HA** übernimmt Home Assistant das Ventil 
 | **PI-Regler** | Regelgröße: Sauggas-Überhitzung = Ts − Verdampfungstemperatur (beides von der WP). Soll einstellbar (Standard 4,5 K) |
 | **Vorsteuerung** | Frequenzänderung → sofort passende Öffnungsänderung (Schritte je Hz, wird gelernt) |
 | **Schutz** | Überhitzung unter *Schließen unter* (1,5 K) → zügig schließen. Heißgas-Überhitzung (Td − Kondensation) unter *mindestens* (12 K) → Soll anheben. Td über *ab hier mehr Öffnung* (90 °C) → Soll absenken. Mindest- und Höchstöffnung. **Not-Rückgabe** an die WP, wenn die Überhitzung länger als *Not-Rückgabe nach* (60 s) unter *Not-Rückgabe unter Überhitzung* (0,5 K) bleibt, danach *Not-Rückgabe Pause* (10 min). Messrauschen bis 0,3 K über der Schwelle setzt die Zeit nicht zurück |
-| **Lernen** | Im ruhigen Betrieb höchstens alle 2 h ein Sprungversuch: 15 Schritte zu (die sichere Richtung), 6 min halten, wieder auf. Daraus Strecke (K je Schritt), Totzeit und Zeitkonstante, PI-Werte nach SIMC – getrennt für 4 Frequenzbereiche, behutsam gemittelt (höchstens Faktor 1,5 je Versuch). Abbruch bei Frequenzänderung, zu kleiner oder zu großer Überhitzung |
+| **Lernen** | Im ruhigen Betrieb (5 min: Abweichung höchstens ±1,5 K, im Mittel ≤ 0,5 K, Frequenz ±4 Hz) höchstens alle 2 h ein Sprungversuch: 15 Schritte zu (die sichere Richtung), 6 min halten, wieder auf. Daraus Strecke (K je Schritt), Totzeit und Zeitkonstante, PI-Werte nach SIMC – getrennt für 4 Frequenzbereiche, behutsam gemittelt (höchstens Faktor 1,5 je Versuch). Abbruch bei Frequenzänderung, zu kleiner oder zu großer Überhitzung |
 | **Schreiben** | P33 höchstens alle 30 s und nur bei mindestens 2 Schritten Änderung. Folgt die Ist-Öffnung dem geschriebenen Wert 90 s lang nicht, wird zurückgegeben |
 
 **Zurück an die WP (P32 = 3)** geht es bei: Abtauen, Ölrückführung, Kompressor aus (< 20 Hz), nicht im Heizbetrieb (Kühlen), den ersten 5 min nach Kompressorstart, unplausiblen Werten, Kommunikationsausfall (sobald wieder geschrieben werden kann), Ausschalten des Schalters, Neuladen der Integration und Herunterfahren von Home Assistant. Findet die Integration beim Start P32 = 2 vor, obwohl sie das Ventil zuletzt hatte (Absturz), gibt sie sofort zurück. Ein von Hand gesetztes P32 = 2 übernimmt sie nicht. Wird P32 während der Regelung von außen umgestellt, schaltet sie sich aus.

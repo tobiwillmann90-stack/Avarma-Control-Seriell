@@ -69,9 +69,10 @@ BAENDER = [(0, 35), (35, 45), (45, 55), (55, 200)]  # Frequenzbereiche (Hz) mit 
 TEST_SCHRITTE = 15       # Sprunghöhe
 TEST_HALTEN = 360.0      # s je Halbversuch
 TEST_RUHE = 300.0        # s ruhiger Betrieb vor einem Versuch
-TEST_RUHE_FEHLER = 0.8   # K höchstens Regelabweichung in der Ruhezeit
-TEST_HZ_SPANNE = 3       # Hz höchstens Frequenzänderung in der Ruhezeit
-TEST_HZ_ABBRUCH = 5      # Hz Frequenzänderung im Versuch → Abbruch
+TEST_RUHE_FEHLER = 1.5   # K höchstens Regelabweichung in der Ruhezeit (einzelne Ausschläge) …
+TEST_RUHE_MITTEL = 0.5   # K … und im Mittel höchstens so weit vom Soll
+TEST_HZ_SPANNE = 4       # Hz höchstens Frequenzänderung in der Ruhezeit
+TEST_HZ_ABBRUCH = 6      # Hz Frequenzänderung im Versuch → Abbruch
 TEST_ABSTAND = 7200.0    # s zwischen zwei Versuchen
 TEST_BAND_ABSTAND = 43200.0  # s je Frequenzbereich, wenn dort schon ≥ 3 Ergebnisse vorliegen
 FIT_R2_MIN = 0.5
@@ -404,8 +405,9 @@ class EevRegler:
         if not pts or now - pts[0][0] < dauer - 2 * TAKT:
             return False
         hz = [p[2] for p in pts]
-        return (max(abs(p[1]) for p in pts) <= TEST_RUHE_FEHLER and max(hz) - min(hz) <= TEST_HZ_SPANNE
-                and not any(p[3] for p in pts))
+        mittel = sum(p[1] for p in pts) / len(pts)
+        return (max(abs(p[1]) for p in pts) <= TEST_RUHE_FEHLER and abs(mittel) <= TEST_RUHE_MITTEL
+                and max(hz) - min(hz) <= TEST_HZ_SPANNE and not any(p[3] for p in pts))
 
     def _lernen(self, m: Messung, now: float) -> dict[str, Any]:
         if not self.z.get("lernen") or self.geschrieben is None:
