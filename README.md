@@ -25,6 +25,10 @@ Komplette Einbindung einer **Avarma (Hofman Energy) R290 Monoblock-Wärmepumpe**
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.5.1
+
+- **EEV-Regler: Not-Rückgabe einstellbar** – Schwelle (0–3 K), Dauer (10–600 s) und Pause danach (1–240 min). Die Schwelle muss unter „Schließen unter Überhitzung“ liegen. Mit 0,3 K Hysterese, damit Messrauschen an der Schwelle die Zeit nicht ständig zurücksetzt.
+
 ### Neu in 1.5.0
 
 - **EEV-Regelung durch Home Assistant (optional, Techniker-Funktion, auf eigene Gefahr):** Home Assistant fährt das Expansionsventil selbst. Ein PI-Regler hält die Sauggas-Überhitzung, eine Vorsteuerung nach Kompressorfrequenz fängt Laständerungen ab, und der Regler lernt seine Werte selbst. Hintergrund: Die eingebaute Regelung schwingt im 20-Minuten-Takt zwischen Mindestöffnung und weit offen (Überhitzung 1–15 K). Neue Dashboard-Seite **„EEV-Regler“**. Siehe [EEV-Regelung durch Home Assistant](#eev-regelung-durch-home-assistant-optional-techniker-funktion-auf-eigene-gefahr). ⚠️ An echter Anlage noch nicht erprobt.
@@ -572,7 +576,7 @@ Mit dem Schalter **EEV-Regelung durch HA** übernimmt Home Assistant das Ventil 
 | **Abfrage** | alle 5 s ein kleiner Block (Temperaturen, Drücke, Frequenz, EEV, Status, P32/P33) |
 | **PI-Regler** | Regelgröße: Sauggas-Überhitzung = Ts − Verdampfungstemperatur (beides von der WP). Soll einstellbar (Standard 4,5 K) |
 | **Vorsteuerung** | Frequenzänderung → sofort passende Öffnungsänderung (Schritte je Hz, wird gelernt) |
-| **Schutz** | Überhitzung unter *Schließen unter* (1,5 K) → zügig schließen. Heißgas-Überhitzung (Td − Kondensation) unter *mindestens* (12 K) → Soll anheben. Td über *ab hier mehr Öffnung* (90 °C) → Soll absenken. Mindest- und Höchstöffnung. Bleibt die Überhitzung 60 s unter 0,5 K: **Not-Rückgabe** an die WP, 10 min Pause |
+| **Schutz** | Überhitzung unter *Schließen unter* (1,5 K) → zügig schließen. Heißgas-Überhitzung (Td − Kondensation) unter *mindestens* (12 K) → Soll anheben. Td über *ab hier mehr Öffnung* (90 °C) → Soll absenken. Mindest- und Höchstöffnung. **Not-Rückgabe** an die WP, wenn die Überhitzung länger als *Not-Rückgabe nach* (60 s) unter *Not-Rückgabe unter Überhitzung* (0,5 K) bleibt, danach *Not-Rückgabe Pause* (10 min). Messrauschen bis 0,3 K über der Schwelle setzt die Zeit nicht zurück |
 | **Lernen** | Im ruhigen Betrieb höchstens alle 2 h ein Sprungversuch: 15 Schritte zu (die sichere Richtung), 6 min halten, wieder auf. Daraus Strecke (K je Schritt), Totzeit und Zeitkonstante, PI-Werte nach SIMC – getrennt für 4 Frequenzbereiche, behutsam gemittelt (höchstens Faktor 1,5 je Versuch). Abbruch bei Frequenzänderung, zu kleiner oder zu großer Überhitzung |
 | **Schreiben** | P33 höchstens alle 30 s und nur bei mindestens 2 Schritten Änderung. Folgt die Ist-Öffnung dem geschriebenen Wert 90 s lang nicht, wird zurückgegeben |
 

@@ -37,14 +37,12 @@ UEBERNAHME_NACH = 60.0   # s, so lange müssen alle Bedingungen erfüllt sein, b
 ANLAUF = 300.0           # s nach Kompressorstart regelt die WP (Anfangsöffnung P103, Einschwingen)
 DATEN_MAX_ALTER = 15.0   # s ohne gültige Werte → Rückgabe, sobald wieder geschrieben werden kann
 HZ_MIN = 20              # Hz: darunter regelt die WP
-NOT_SH = 0.5             # K: darunter gilt das Ansaugen als nass
-NOT_DAUER = 60.0         # s so lange unter NOT_SH → Not-Rückgabe
-NOT_PAUSE = 600.0        # s nach einer Not-Rückgabe nicht wieder übernehmen
 RUECKGABE_PAUSE = 120.0  # s nach einer normalen Rückgabe
 SCHLIESS_RATE = 0.5      # Schritte/s zügiges Schließen bei zu wenig Überhitzung (15 je Schreibvorgang)
 FOLGE_TOL = 10           # Schritte: so weit darf die Ist-Öffnung vom geschriebenen P33 abweichen …
 FOLGE_DAUER = 90.0       # s … bevor gilt: Die WP folgt P33 nicht → Rückgabe und Fehler
 FOLGE_FEHLER_PAUSE = 1800.0
+NOT_HYST = 0.3           # K Hysterese der Not-Rückgabe
 
 # Grenzen und Standardwerte der Einstellungen: Schlüssel → (Name, Einheit, min, max, Schritt, Standard)
 EINST = {
@@ -54,6 +52,10 @@ EINST = {
     "sh_min": ("Schließen unter Überhitzung", "K", 0.5, 4.0, 0.1, 1.5),
     "dsh_min": ("Heißgas-Überhitzung mindestens", "K", 5.0, 30.0, 0.5, 12.0),
     "td_hoch": ("Heißgas: ab hier mehr Öffnung", "°C", 70.0, 105.0, 1.0, 90.0),
+    # Not-Rückgabe: bleibt die Überhitzung so lange unter der Schwelle, regelt wieder die WP (danach Pause)
+    "not_sh": ("Not-Rückgabe unter Überhitzung", "K", 0.0, 3.0, 0.1, 0.5),
+    "not_dauer": ("Not-Rückgabe nach", "s", 10, 600, 5, 60),
+    "not_pause": ("Not-Rückgabe Pause", "min", 1, 240, 1, 10),
 }
 STANDARD_KC = 6.0        # Schritte je K Regelabweichung
 STANDARD_TI = 180.0      # s Nachstellzeit
@@ -331,11 +333,12 @@ class EevRegler:
             return {}
 
         # nasses Ansaugen dauerhaft → Not-Rückgabe
-        if m.sh < NOT_SH:
+        if m.sh < self.e["not_sh"]:
             self.nass_seit = self.nass_seit or now
-            if now - self.nass_seit >= NOT_DAUER:
-                return self._rueckgabe(now, f"Überhitzung {NOT_DAUER:.0f} s unter {NOT_SH} K (Not-Rückgabe)", NOT_PAUSE)
-        else:
+            if now - self.nass_seit >= self.e["not_dauer"]:
+                return self._rueckgabe(now, f"Überhitzung {self.e['not_dauer']:.0f} s unter {self.e['not_sh']:g} K "
+                                       "(Not-Rückgabe)", self.e["not_pause"] * 60)
+        elif m.sh >= self.e["not_sh"] + NOT_HYST:  # Messrauschen an der Schwelle setzt die Zeit nicht zurück
             self.nass_seit = None
 
         # folgt die WP dem geschriebenen Wert?

@@ -102,6 +102,10 @@ class EevNumber(AvarmaEntity, NumberEntity):
             raise HomeAssistantError("Mindestöffnung muss mindestens 20 Schritte unter der Höchstöffnung liegen.")
         if self.feld == "max_oeffnung" and value <= e["min_oeffnung"] + 20:
             raise HomeAssistantError("Höchstöffnung muss mindestens 20 Schritte über der Mindestöffnung liegen.")
+        if self.feld == "not_sh" and value >= e["sh_min"]:
+            raise HomeAssistantError("Die Not-Rückgabe-Schwelle muss unter „Schließen unter Überhitzung“ liegen.")
+        if self.feld == "sh_min" and value <= e["not_sh"]:
+            raise HomeAssistantError("„Schließen unter Überhitzung“ muss über der Not-Rückgabe-Schwelle liegen.")
         e[self.feld] = value
         self.coordinator._store.async_delay_save(lambda: self.coordinator.acc, 5)
         self.coordinator.async_update_listeners()
@@ -219,6 +223,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         + [PriceNumber(c, k, n, u, mx, st, mn, prefix="") for k, n, u, mn, mx, st, _d in HAUS]
         + [RegelSollNumber(c, "regelung_raum_soll", "Regelung Raum-Soll", "soll", 22.0, 15, 26, 0.1, "°C", "mdi:home-thermometer"),
            RegelSollNumber(c, "regelung_max", "Regelung max. Verschiebung", "max", 5.0, 2, 10, 0.5, "K", "mdi:arrow-expand-vertical")]
-        + [EevNumber(c, f) for f in ("soll", "min_oeffnung", "max_oeffnung", "sh_min", "dsh_min", "td_hoch")]
+        + [EevNumber(c, f) for f in ("soll", "min_oeffnung", "max_oeffnung", "sh_min", "dsh_min", "td_hoch",
+                                      "not_sh", "not_dauer", "not_pause")]
         + _rg_fein_numbers(c)
         + _uz_numbers(c))
