@@ -673,6 +673,36 @@ views:
             action: none
       grid_options:
         columns: full
+    - type: tile
+      entity: sensor.wp_raumtemperatur_mittel
+      name: Raumtemperatur (Mittel)
+      icon: mdi:home-thermometer
+      grid_options:
+        columns: 6
+      visibility:
+      - condition: state
+        entity: sensor.wp_raumtemperatur_mittel
+        state_not: unknown
+    - type: tile
+      entity: sensor.wp_aussentemperatur_regelung
+      name: Außentemperatur
+      icon: mdi:thermometer
+      grid_options:
+        columns: 6
+      visibility:
+      - condition: state
+        entity: sensor.wp_aussentemperatur_regelung
+        state_not: unknown
+    - type: tile
+      entity: sensor.wp_aussentemperatur
+      name: Außentemperatur
+      icon: mdi:thermometer
+      grid_options:
+        columns: 6
+      visibility:
+      - condition: state
+        entity: sensor.wp_aussentemperatur_regelung
+        state: unknown
     - type: statistics-graph
       title: Energie pro Tag
       entities:
