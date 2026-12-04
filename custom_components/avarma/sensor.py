@@ -273,7 +273,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         ("strom_monat_disp", "Strom Monat" if xs else "Strom Monat (Display)", lambda c: c.energy_month_display("strom"), "kWh", E, None, None),
         ("cop_heute", "COP heute", lambda c: _ratio(c.energy_today("waerme"), c.energy_today("strom")),
          None, None, None, "mdi:approximately-equal"),
-        ("betrieb_text", "Betrieb aktuell", lambda c: BETRIEB.get(c.u(4612), "unbekannt"), None, None, None, None),
+        ("betrieb_text", "Betrieb aktuell", lambda c: c.betrieb_jetzt() or "unbekannt", None, None, None, None),
         ("uhr", "Uhr", _clock, None, None, None, "mdi:clock-outline"),
         ("erneuerbar_heute", "Erneuerbar heute", lambda c: c.energy_today("ren"), "kWh", E, None, None),
         ("waerme_jahr_wp", "Wärme Jahr" if xw else "Wärme Jahr (WP-Zähler)", lambda c: c.energy_year("waerme"), "kWh", E, None, None),
