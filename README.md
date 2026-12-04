@@ -39,6 +39,10 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.5.6
+
+- **Arbeitsstatus:** Unter dem Live-Bild stehen jetzt zwei Kacheln, **Raumtemperatur (Mittel)** und **Außentemperatur**. Die Außentemperatur kommt vom eigenen Fühler, wenn einer eingestellt ist, sonst vom Fühler der WP. Die Raumkachel erscheint nur, wenn Raumfühler gewählt sind.
+
 ### Neu in 1.5.5
 
 - **EEV-Regler bei schlagartigem Frequenzabfall:** Die WP zieht die Frequenz sofort auf das Minimum, sobald der Vorlauf 1 K über seinem Soll liegt (beobachtet: 40 → 13 Hz). Bisher gab der Regler unter 20 Hz an die WP zurück; deren Regelung ließ das Ventil offen stehen (≈ 200 Schritte), der Verdampfer lief über, die Heißgas-Überhitzung lag 7 min bei 2–3 K. Jetzt regelt Home Assistant **bis der Kompressor steht** – die Vorsteuerung schließt das Ventil beim Frequenzabfall sofort mit.
