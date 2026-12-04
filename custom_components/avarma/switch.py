@@ -248,6 +248,33 @@ class EevSwitch(AvarmaEntity, SwitchEntity):
             self.coordinator.async_update_listeners()
 
 
+class BadSwitch(AvarmaEntity, SwitchEntity):
+    """Badewunsch: an = Brauchwasser wird auf Badetemperatur gebracht; aus = abbrechen."""
+
+    @property
+    def available(self) -> bool:
+        return self.coordinator.last_update_success
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.bad.aktiv
+
+    @property
+    def icon(self) -> str:
+        return "mdi:bathtub" if self.coordinator.bad.aktiv else "mdi:bathtub-outline"
+
+    @property
+    def extra_state_attributes(self):
+        z = self.coordinator.bad.z
+        return {"phase": z.get("phase"), "start": z.get("start"), "letztes_ergebnis": z.get("ergebnis")}
+
+    async def async_turn_on(self, **kwargs) -> None:
+        await self.coordinator.async_bad_set(True)
+
+    async def async_turn_off(self, **kwargs) -> None:
+        await self.coordinator.async_bad_set(False)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
     c = hass.data[DOMAIN][entry.entry_id]
     add([
@@ -263,5 +290,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         HinweisSwitch(c, "uz_hinweis", "Übergangszeit Hinweis bestätigt"),
         StufenSwitch(c, "uz_kompressor_stufen", "Kompressor-Stufen"),
         EevSwitch(c, "eev_regelung_ha", "EEV-Regelung durch HA", "an", "mdi:valve"),
+        BadSwitch(c, "badewunsch", "Badewunsch"),
         EevSwitch(c, "eev_regler_lernen", "EEV-Regler lernt", "lernen", "mdi:school-outline"),
     ])

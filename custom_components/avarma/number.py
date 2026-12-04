@@ -197,6 +197,36 @@ class UebergangNumber(AvarmaEntity, NumberEntity):
         await self.coordinator.async_uebergang_wert(self.field, value)
 
 
+class BadNumber(AvarmaEntity, NumberEntity):
+    """Einstellungen des Badewunschs (in Home Assistant gespeichert)."""
+
+    _attr_mode = NumberMode.BOX
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, c, field) -> None:
+        from .badewunsch import EINST
+        name, unit, mn, mx, step, _d = EINST[field]
+        super().__init__(c, f"bad_{field}", name)
+        self.field = field
+        self.pin(f"number.wp_bad_{field}")
+        self._attr_native_min_value, self._attr_native_max_value, self._attr_native_step = mn, mx, step
+        self._attr_native_unit_of_measurement = unit
+        self._attr_icon = "mdi:bathtub-outline" if field != "normal" else "mdi:water-boiler"
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self):
+        return self.coordinator.bad.z.get(self.field)
+
+    async def async_set_native_value(self, value: float) -> None:
+        self.coordinator.bad.z[self.field] = int(value)
+        self.coordinator._store.async_delay_save(lambda: self.coordinator.acc, 5)
+        self.async_write_ha_state()
+
+
 def _uz_numbers(c) -> list:
     from .uebergang import STUFE_HZ, STUFE_TEMP, STUFEN, TEMP, WERTE
 
@@ -226,4 +256,5 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         + [EevNumber(c, f) for f in ("soll", "min_oeffnung", "max_oeffnung", "sh_min", "dsh_min", "td_hoch",
                                       "not_sh", "not_dauer", "not_pause")]
         + _rg_fein_numbers(c)
-        + _uz_numbers(c))
+        + _uz_numbers(c)
+        + [BadNumber(c, f) for f in ("ziel", "normal", "anstoss", "anstoss_min", "max_min")])

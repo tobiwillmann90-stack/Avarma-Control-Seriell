@@ -410,4 +410,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
     ents.append(CalcSensor(
         c, "fehlerspeicher", "Fehlerspeicher", lambda c: len(c.fault_history()),
         icon="mdi:history", attrs=lambda c: {"liste": c.fault_history(), "hinweise": c.fault_hints(c.fault_history())}))
+    bad = CalcSensor(c, "brauchwasser_status", "Brauchwasser Status", lambda c: c.bad_status(), icon="mdi:water-boiler",
+                     attrs=lambda c: {"temperatur": c.tdhw(), "soll": c.s(addr(4)), **c.bad.z})
+    bad.pin("sensor.wp_brauchwasser_status")
+    ents.append(bad)
     add(ents)

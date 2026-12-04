@@ -39,6 +39,15 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.5.7
+
+- **Badewunsch** (Kachel auf dem Arbeitsstatus): Antippen startet das Aufheizen des Brauchwassers auf Badetemperatur.
+  - Warmwasser-Soll P04 geht kurz auf **60 °C (5 min)**, damit die WP trotz Hysterese sofort anfängt, dann auf **50 °C**.
+  - Ist das Wasser warm, geht P04 auf den **Normalwert 45 °C**. Eine Push-Nachricht kommt, wenn ein Benachrichtigungsdienst eingestellt ist.
+  - Noch einmal antippen beendet den Badewunsch, P04 geht dann ebenfalls auf 45 °C. Nach spätestens 3 h wird automatisch beendet.
+  - Alle Werte sind einstellbar (Badewunsch Temperatur, Brauchwasser Normal-Soll, Anstoß-Temperatur, Anstoßdauer, Höchstdauer). Der Ablauf übersteht Neustarts.
+- **Kachel Brauchwasser:** Temperatur und Status in einer Zeile, z. B. „46,0 °C · 🛁 Badewunsch: heizt auf 50 °C“ oder „48,0 °C · WP heizt Brauchwasser“.
+
 ### Neu in 1.5.6
 
 - **Arbeitsstatus:** Unter dem Live-Bild stehen jetzt zwei Kacheln, **Raumtemperatur (Mittel)** und **Außentemperatur**. Die Außentemperatur kommt vom eigenen Fühler, wenn einer eingestellt ist, sonst vom Fühler der WP. Die Raumkachel erscheint nur, wenn Raumfühler gewählt sind.
