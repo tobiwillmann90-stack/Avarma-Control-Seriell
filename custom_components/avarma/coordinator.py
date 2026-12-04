@@ -1503,7 +1503,7 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
         if not self.bad.aktiv:
             return
         vorher = dict(self.bad.z)
-        writes, text, fertig = self.bad.tick(dt_util.now(), self.tdhw())
+        writes, text, fertig = self.bad.tick(dt_util.now(), self.tdhw(), BETRIEB.get(self.u(4612)))
         if not writes and not text:
             return
         try:

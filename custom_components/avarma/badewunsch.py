@@ -21,6 +21,8 @@ EINST = {  # Schlüssel: (Name, Einheit, min, max, Schritt, Standard)
     "max_min": ("Badewunsch Höchstdauer", "min", 30, 360, 10, 180),
 }
 P04 = 4  # Warmwasser-Soll
+WP_FERTIG_S = 120     # so lange nicht mehr im Warmwasserbetrieb → die WP hat die Bereitung beendet
+WP_FERTIG_K = 1.5     # … dann reicht auch ein Wert bis so weit unter dem Ziel (Fühler zeigt 0,5-K-Schritte)
 
 
 def standard() -> dict[str, Any]:
@@ -50,12 +52,13 @@ class Badewunsch:
         if tdhw is not None and tdhw >= z["ziel"]:
             z.update(phase=None, ergebnis=f"Wasser war schon warm ({_f(tdhw)} °C)", ende=jetzt.isoformat())
             return [], f"Badewunsch: Brauchwasser hat schon {_f(tdhw)} °C – kein Aufheizen nötig"
-        z.update(phase="anstoss", start=jetzt.isoformat(), ergebnis=None, ende=None,
+        z.update(phase="anstoss", start=jetzt.isoformat(), ergebnis=None, ende=None, ww_gesehen=False, ww_aus_seit=None,
                  anstoss_bis=(jetzt + timedelta(minutes=z["anstoss_min"])).isoformat())
         return [(P04, int(z["anstoss"]))], (f"Badewunsch gestartet: Warmwasser-Soll {z['anstoss']} °C für "
                                             f"{z['anstoss_min']} min, dann {z['ziel']} °C")
 
-    def tick(self, jetzt: datetime, tdhw: float | None) -> tuple[list[tuple[int, int]], str | None, bool]:
+    def tick(self, jetzt: datetime, tdhw: float | None,
+             betrieb: str | None = None) -> tuple[list[tuple[int, int]], str | None, bool]:
         """Ergebnis: (Schreibvorgänge, Logbuch-Text oder None, fertig = Badewasser bereit)."""
         z = self.z
         if not self.aktiv:
@@ -69,7 +72,14 @@ class Badewunsch:
         if z["phase"] == "anstoss" and jetzt >= datetime.fromisoformat(z["anstoss_bis"]):
             z["phase"] = "heizt"
             return [(P04, int(z["ziel"]))], f"Badewunsch: Warmwasser-Soll auf {z['ziel']} °C", False
-        if z["phase"] == "heizt" and tdhw is not None and tdhw >= z["ziel"]:
+        if betrieb == "Warmwasser":
+            z["ww_gesehen"], z["ww_aus_seit"] = True, None
+        elif z.get("ww_gesehen") and betrieb is not None and not z.get("ww_aus_seit"):
+            z["ww_aus_seit"] = jetzt.isoformat()
+        wp_fertig = (z["phase"] == "heizt" and z.get("ww_aus_seit") and tdhw is not None
+                     and tdhw >= z["ziel"] - WP_FERTIG_K
+                     and jetzt - datetime.fromisoformat(z["ww_aus_seit"]) >= timedelta(seconds=WP_FERTIG_S))
+        if z["phase"] == "heizt" and tdhw is not None and (tdhw >= z["ziel"] or wp_fertig):
             dauer = int((jetzt - start).total_seconds() // 60)
             z.update(phase=None, ergebnis=f"bereit um {jetzt:%H:%M} ({_f(tdhw)} °C nach {dauer} min)",
                      ende=jetzt.isoformat())
