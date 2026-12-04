@@ -1471,6 +1471,14 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
             self._bad = Badewunsch(z)
         return self._bad
 
+    def betrieb_jetzt(self) -> str | None:
+        """Was die WP gerade wirklich macht. Register 4612 behält den letzten Modus auch im Stillstand
+        (gesehen: „Warmwasser“ bei 0 Hz und Pumpe aus) – ohne laufenden Kompressor also „Standby“."""
+        lauf, modus = self.compressor_running, BETRIEB.get(self.u(4612))
+        if lauf is None or modus is None:
+            return modus
+        return modus if lauf or modus == "Aus" else "Standby"
+
     def tdhw(self) -> float | None:
         v = self.s(4367)
         return None if v is None else v / 10
@@ -1478,7 +1486,7 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
     def bad_status(self) -> str:
         mode = self.u(REG_MODE)
         soll = self.s(addr(4))
-        return self.bad.status(dt_util.now(), self.tdhw(), soll, BETRIEB.get(self.u(4612)),
+        return self.bad.status(dt_util.now(), self.tdhw(), soll, self.betrieb_jetzt(),
                                None if mode is None else bool(mode & 1))
 
     async def _bad_schreib(self, writes: list[tuple[int, int]]) -> None:
@@ -1503,7 +1511,7 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
         if not self.bad.aktiv:
             return
         vorher = dict(self.bad.z)
-        writes, text, fertig = self.bad.tick(dt_util.now(), self.tdhw(), BETRIEB.get(self.u(4612)))
+        writes, text, fertig = self.bad.tick(dt_util.now(), self.tdhw(), self.betrieb_jetzt())
         if not writes and not text:
             return
         try:

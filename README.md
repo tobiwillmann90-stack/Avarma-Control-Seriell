@@ -39,6 +39,10 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.5.9
+
+- **„Betrieb aktuell“ und Brauchwasser-Status zeigen „Standby“**, wenn der Kompressor steht. Register 4612 behält den letzten Modus auch im Stillstand, z. B. „Warmwasser“ bei 0 Hz und ausgeschalteter Pumpe. Dadurch stand vorher fälschlich „WP heizt Brauchwasser“ da.
+
 ### Neu in 1.5.8
 
 - **Badewunsch:** Der Fühler der WP zeigt nur 0,5-K-Schritte. Beendet die WP die Warmwasserbereitung knapp unter dem Ziel, z. B. bei 49,5 °C, gilt der Badewunsch nach 2 Minuten ohne Warmwasserbetrieb trotzdem als fertig. Das gilt bis 1,5 K unter dem Ziel. Unterbricht die WP früher, z. B. zum Abtauen, wartet der Badewunsch weiter.
