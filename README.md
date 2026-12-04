@@ -39,6 +39,14 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.6.0
+
+- **WW-Ventil zurückstellen** (Schalter auf dem Arbeitsstatus, standardmäßig aus): Nach der Warmwasserbereitung lässt die WP das Umschaltventil G1 auf Warmwasser stehen. Über das offene Ventil zirkuliert Speicherwasser durch Schwerkraft bis in die Außeneinheit.
+  - Ist die Funktion an, schaltet Home Assistant die WP nach dem Warmwasser für **60 s aus** (einstellbar) und dann wieder ein. Ein federrückgestelltes Ventil fällt dabei in die Heizstellung. Der Kompressor steht nach dem Warmwasser ohnehin in der Sperrzeit.
+  - Ausgelöst wird nur, wenn der Kompressor im Warmwasserbetrieb lief, seit 60 s steht, G1 noch an ist, keine Abtauung läuft und die WP eingeschaltet ist. Eine von Hand ausgeschaltete WP wird nicht angefasst.
+  - Das **Wiedereinschalten** wird wiederholt, bis es klappt, auch nach einem Neustart von Home Assistant. Beim Beenden von Home Assistant wird sofort wieder eingeschaltet. Klappt es 5 min lang nicht, kommt eine Push-Nachricht.
+  - 30 s nach dem Wiedereinschalten wird geprüft, ob das Ventil auf Heizen steht. Das Ergebnis steht im Logbuch und am Schalter.
+
 ### Neu in 1.5.9
 
 - **„Betrieb aktuell“ und Brauchwasser-Status zeigen „Standby“**, wenn der Kompressor steht. Register 4612 behält den letzten Modus auch im Stillstand, z. B. „Warmwasser“ bei 0 Hz und ausgeschalteter Pumpe. Dadurch stand vorher fälschlich „WP heizt Brauchwasser“ da.

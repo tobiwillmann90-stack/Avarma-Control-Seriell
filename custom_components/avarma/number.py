@@ -227,6 +227,31 @@ class BadNumber(AvarmaEntity, NumberEntity):
         self.async_write_ha_state()
 
 
+class WwvNumber(AvarmaEntity, NumberEntity):
+    _attr_mode = NumberMode.BOX
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:timer-outline"
+
+    def __init__(self, c) -> None:
+        super().__init__(c, "ww_ventil_dauer", "WW-Ventil Aus-Dauer")
+        self.pin("number.wp_ww_ventil_aus_dauer")
+        self._attr_native_min_value, self._attr_native_max_value, self._attr_native_step = 30, 300, 10
+        self._attr_native_unit_of_measurement = "s"
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self):
+        return self.coordinator.wwv.z.get("dauer")
+
+    async def async_set_native_value(self, value: float) -> None:
+        self.coordinator.wwv.z["dauer"] = int(value)
+        self.coordinator._store.async_delay_save(lambda: self.coordinator.acc, 5)
+        self.async_write_ha_state()
+
+
 def _uz_numbers(c) -> list:
     from .uebergang import STUFE_HZ, STUFE_TEMP, STUFEN, TEMP, WERTE
 
@@ -257,4 +282,5 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
                                       "not_sh", "not_dauer", "not_pause")]
         + _rg_fein_numbers(c)
         + _uz_numbers(c)
-        + [BadNumber(c, f) for f in ("ziel", "normal", "anstoss", "anstoss_min", "max_min")])
+        + [BadNumber(c, f) for f in ("ziel", "normal", "anstoss", "anstoss_min", "max_min")]
+        + [WwvNumber(c)])

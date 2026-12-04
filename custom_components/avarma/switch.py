@@ -275,6 +275,32 @@ class BadSwitch(AvarmaEntity, SwitchEntity):
         await self.coordinator.async_bad_set(False)
 
 
+class WwVentilSwitch(AvarmaEntity, SwitchEntity):
+    """Nach der Warmwasserbereitung die WP kurz aus/ein, damit das federrückgestellte Ventil G1 auf Heizen fällt."""
+
+    _attr_icon = "mdi:valve-closed"
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self.coordinator.wwv.z.get("an"))
+
+    @property
+    def extra_state_attributes(self):
+        z = self.coordinator.wwv.z
+        return {"wp_gerade_aus": z.get("phase") == "aus", "letzte_aktion": z.get("letzt"), "anzahl": z.get("anzahl"),
+                "aus_dauer_s": z.get("dauer")}
+
+    async def async_turn_on(self, **kwargs) -> None:
+        await self.coordinator.async_wwv_set(True)
+
+    async def async_turn_off(self, **kwargs) -> None:
+        await self.coordinator.async_wwv_set(False)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
     c = hass.data[DOMAIN][entry.entry_id]
     add([
@@ -291,5 +317,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         StufenSwitch(c, "uz_kompressor_stufen", "Kompressor-Stufen"),
         EevSwitch(c, "eev_regelung_ha", "EEV-Regelung durch HA", "an", "mdi:valve"),
         BadSwitch(c, "badewunsch", "Badewunsch"),
+        WwVentilSwitch(c, "ww_ventil_zurueck", "WW-Ventil zurückstellen"),
         EevSwitch(c, "eev_regler_lernen", "EEV-Regler lernt", "lernen", "mdi:school-outline"),
     ])
