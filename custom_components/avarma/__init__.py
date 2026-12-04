@@ -367,11 +367,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     @callback
     def _bad(_now) -> None:
         hass.async_create_task(coord.async_bad_tick())
+        hass.async_create_task(coord.async_wwv_tick())
 
     entry.async_on_unload(async_track_time_interval(hass, _bad, timedelta(seconds=20)))
     hass.async_create_task(coord.async_eev_tick())
 
     async def _eev_stop(_event) -> None:
+        await coord.async_wwv_notein()
         await coord.async_eev_rueckgabe("Home Assistant wird beendet")
 
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _eev_stop))

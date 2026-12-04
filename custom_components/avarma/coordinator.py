@@ -26,6 +26,7 @@ from .modbus import AvarmaModbus, ModbusError
 from . import const as _const
 from .params import P as PARAMS, addr
 from .badewunsch import Badewunsch
+from .wwventil import WwVentil
 from .const import BETRIEB
 
 _LOGGER = logging.getLogger(__name__)
@@ -1506,6 +1507,60 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
             logbook.async_log_entry(self.hass, "Wärmepumpe", text, DOMAIN)
         self._store.async_delay_save(lambda: self.acc, 5)
         self.async_update_listeners()
+
+    # ------------------------------------------------------------ WW-Ventil zurückstellen
+    @property
+    def wwv(self) -> WwVentil:
+        z = self.acc.setdefault("ww_ventil", {})
+        if getattr(self, "_wwv", None) is None or self._wwv.z is not z:
+            self._wwv = WwVentil(z)
+        return self._wwv
+
+    async def async_wwv_tick(self) -> None:
+        w = self.wwv
+        jetzt = dt_util.now()
+        out = self.u(REG_OUTPUTS)
+        g1 = None if out is None else bool(out & (1 << 8))
+        status = self.u(REG_STATUS)
+        ein = None if self.u(REG_ON) is None else self.u(REG_ON) == 1
+        wert, text = w.tick(jetzt, ein=ein, komp=self.compressor_running, modus=self.u(4612), g1=g1,
+                            abtauen=bool((status or 0) & 16), bad_anstoss=self.bad.z.get("phase") == "anstoss")
+        if wert is not None:
+            try:
+                await self.async_write(REG_ON, wert, wer="WW-Ventil")
+            except HomeAssistantError as err:
+                _LOGGER.warning("WW-Ventil zurückstellen: P0 = %s schreiben fehlgeschlagen: %s", wert, err)
+                if wert == 1 and w.z.get("aus_seit") and jetzt - datetime.fromisoformat(w.z["aus_seit"]) > timedelta(minutes=5):
+                    self._notify("⚠️ Wärmepumpe ist aus", "Das Wiedereinschalten nach dem WW-Ventil-Zurückstellen "
+                                 "klappt nicht. Bitte die WP prüfen.")
+                return
+            if wert == 0:
+                w.ausgeschaltet(jetzt)
+            else:
+                text = w.eingeschaltet(jetzt)
+        else:
+            text = w.pruefen(jetzt, g1) or text
+        if text:
+            logbook.async_log_entry(self.hass, "Wärmepumpe", text, DOMAIN)
+        if wert is not None or text:
+            self._store.async_delay_save(lambda: self.acc, 5)
+            self.async_update_listeners()
+
+    async def async_wwv_set(self, on: bool) -> None:
+        self.wwv.z["an"] = on
+        logbook.async_log_entry(self.hass, "Wärmepumpe", "WW-Ventil zurückstellen " + ("eingeschaltet" if on else "ausgeschaltet"), DOMAIN)
+        self._store.async_delay_save(lambda: self.acc, 5)
+        self.async_update_listeners()
+
+    async def async_wwv_notein(self) -> None:
+        """Beim Beenden von Home Assistant: eine von uns ausgeschaltete WP sofort wieder einschalten."""
+        if self.wwv.wp_ist_aus:
+            try:
+                await self.client.write_register(REG_ON, 1)
+                self.wwv.eingeschaltet(dt_util.now())
+                await self._store.async_save(self.acc)
+            except ModbusError as err:
+                _LOGGER.error("WP konnte beim Beenden nicht wieder eingeschaltet werden: %s", err)
 
     async def async_bad_tick(self) -> None:
         if not self.bad.aktiv:

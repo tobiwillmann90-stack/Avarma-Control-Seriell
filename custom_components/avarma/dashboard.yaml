@@ -723,6 +723,15 @@ views:
       icon: mdi:water-boiler
       grid_options:
         columns: 8
+    - type: tile
+      entity: switch.wp_ww_ventil_zuruckstellen
+      name: WW-Ventil nach Warmwasser zurückstellen
+      icon: mdi:valve-closed
+      state_content:
+      - state
+      - letzte_aktion
+      grid_options:
+        columns: full
     - type: statistics-graph
       title: Energie pro Tag
       entities:
