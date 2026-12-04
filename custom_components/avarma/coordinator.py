@@ -25,6 +25,8 @@ from .const import (
 from .modbus import AvarmaModbus, ModbusError
 from . import const as _const
 from .params import P as PARAMS, addr
+from .badewunsch import Badewunsch
+from .const import BETRIEB
 
 _LOGGER = logging.getLogger(__name__)
 EEV_LUECKE_MAX = 90  # s: so kurz darf Home Assistant/die Integration weg sein, damit die Kompressor-Laufzeit gilt
@@ -1461,6 +1463,63 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
         return round(self.acc.get("run_s", 0.0) / 3600, 2)
 
     # ------------------------------------------------------------ Meldungen
+    # ------------------------------------------------------------ Badewunsch
+    @property
+    def bad(self) -> Badewunsch:
+        z = self.acc.setdefault("bad", {})
+        if getattr(self, "_bad", None) is None or self._bad.z is not z:
+            self._bad = Badewunsch(z)
+        return self._bad
+
+    def tdhw(self) -> float | None:
+        v = self.s(4367)
+        return None if v is None else v / 10
+
+    def bad_status(self) -> str:
+        mode = self.u(REG_MODE)
+        soll = self.s(addr(4))
+        return self.bad.status(dt_util.now(), self.tdhw(), soll, BETRIEB.get(self.u(4612)),
+                               None if mode is None else bool(mode & 1))
+
+    async def _bad_schreib(self, writes: list[tuple[int, int]]) -> None:
+        for p, wert in writes:
+            await self.async_write(addr(p), wert, wer="Badewunsch")
+
+    async def async_bad_set(self, on: bool) -> None:
+        jetzt, vorher = dt_util.now(), dict(self.bad.z)
+        writes, text = self.bad.starten(jetzt, self.tdhw()) if on else self.bad.abbrechen(jetzt)
+        try:
+            await self._bad_schreib(writes)
+        except HomeAssistantError:
+            self.bad.z.clear()
+            self.bad.z.update(vorher)
+            raise
+        if text:
+            logbook.async_log_entry(self.hass, "Wärmepumpe", text, DOMAIN)
+        self._store.async_delay_save(lambda: self.acc, 5)
+        self.async_update_listeners()
+
+    async def async_bad_tick(self) -> None:
+        if not self.bad.aktiv:
+            return
+        vorher = dict(self.bad.z)
+        writes, text, fertig = self.bad.tick(dt_util.now(), self.tdhw())
+        if not writes and not text:
+            return
+        try:
+            await self._bad_schreib(writes)
+        except HomeAssistantError as err:
+            self.bad.z.clear()
+            self.bad.z.update(vorher)   # nächster Versuch beim nächsten Tick
+            _LOGGER.warning("Badewunsch: %s", err)
+            return
+        if text:
+            logbook.async_log_entry(self.hass, "Wärmepumpe", text, DOMAIN)
+        if fertig:
+            self._notify("🛁 Badewasser ist bereit", text)
+        self._store.async_delay_save(lambda: self.acc, 5)
+        self.async_update_listeners()
+
     def _notify(self, title: str, message: str, data: dict | None = None) -> None:
         svc = (self.entry.options.get(CONF_NOTIFY) or "").strip()
         if not svc or "." not in svc:

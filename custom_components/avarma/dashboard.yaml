@@ -703,6 +703,26 @@ views:
       - condition: state
         entity: sensor.wp_aussentemperatur_regelung
         state: unknown
+    - type: tile
+      entity: switch.wp_badewunsch
+      name: Badewunsch
+      icon: mdi:bathtub
+      tap_action:
+        action: toggle
+        confirmation:
+          text: Badewunsch starten bzw. beenden?
+      icon_tap_action:
+        action: toggle
+        confirmation:
+          text: Badewunsch starten bzw. beenden?
+      grid_options:
+        columns: 4
+    - type: tile
+      entity: sensor.wp_brauchwasser_status
+      name: Brauchwasser
+      icon: mdi:water-boiler
+      grid_options:
+        columns: 8
     - type: statistics-graph
       title: Energie pro Tag
       entities:
