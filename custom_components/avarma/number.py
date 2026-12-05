@@ -252,6 +252,34 @@ class WwvNumber(AvarmaEntity, NumberEntity):
         self.async_write_ha_state()
 
 
+class AtpNumber(AvarmaEntity, NumberEntity):
+    _attr_mode = NumberMode.BOX
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:pump"
+
+    def __init__(self, c, field) -> None:
+        from .abtaupumpe import EINST
+        name, unit, mn, mx, step, _d = EINST[field]
+        super().__init__(c, f"abtaupumpe_{field}", name)
+        self.field = field
+        self.pin(f"number.wp_abtaupumpe_{field}")
+        self._attr_native_min_value, self._attr_native_max_value, self._attr_native_step = mn, mx, step
+        self._attr_native_unit_of_measurement = unit
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self):
+        return self.coordinator.atp.z.get(self.field)
+
+    async def async_set_native_value(self, value: float) -> None:
+        self.coordinator.atp.z[self.field] = int(value)
+        self.coordinator._store.async_delay_save(lambda: self.coordinator.acc, 5)
+        self.async_write_ha_state()
+
+
 def _uz_numbers(c) -> list:
     from .uebergang import STUFE_HZ, STUFE_TEMP, STUFEN, TEMP, WERTE
 
@@ -283,4 +311,5 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         + _rg_fein_numbers(c)
         + _uz_numbers(c)
         + [BadNumber(c, f) for f in ("ziel", "normal", "anstoss", "anstoss_min", "max_min")]
-        + [WwvNumber(c)])
+        + [WwvNumber(c)]
+        + [AtpNumber(c, f) for f in ("drehzahl", "nachlauf")])

@@ -39,6 +39,13 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.6.2
+
+- **Pumpe beim Abtauen hochfahren** (Schalter auf dem Arbeitsstatus im Block „Hydraulik“, standardmäßig aus). Beim Abtauen holt sich die WP die Wärme aus dem Heizwasser, der Vorlauf fällt dabei einige Kelvin unter den Rücklauf.
+  - Ist der Schalter an, wird die Pumpe C1 während der Abtauung auf eine feste Drehzahl gestellt (Standard 80 %) und läuft danach noch nach (Standard 120 s). Mit mehr Durchfluss fällt der Vorlauf weniger, und das kalte Wasser verteilt sich, z. B. über ein Überströmventil in einen Rücklaufpuffer.
+  - Umgesetzt wird das über den Testbereich des Protokolls (0x1A00 + 11/12). Es wird kein Parameter geändert. Die Vorgabe wird beim Ausschalten sowie beim Start und Beenden von Home Assistant immer zurückgenommen.
+  - 45 s nach Beginn wird geprüft, ob die WP die Drehzahl übernimmt. Am Schalter steht die letzte Abtauung mit dem Durchfluss vorher und nachher.
+
 ### Neu in 1.6.1
 
 - **EEV-Regler übernimmt früher:** Neue Einstellung **„EEV Übernahme ab Frequenz“** (Standard 30 Hz, 0 = aus).

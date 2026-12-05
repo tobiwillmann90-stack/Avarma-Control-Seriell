@@ -301,6 +301,32 @@ class WwVentilSwitch(AvarmaEntity, SwitchEntity):
         await self.coordinator.async_wwv_set(False)
 
 
+class AbtaupumpeSwitch(AvarmaEntity, SwitchEntity):
+    """Beim Abtauen die Heizungspumpe C1 hochfahren (Testbereich 0x1A00, kein EEPROM-Parameter)."""
+
+    _attr_icon = "mdi:pump"
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self.coordinator.atp.z.get("an"))
+
+    @property
+    def extra_state_attributes(self):
+        z = self.coordinator.atp.z
+        return {"gerade_aktiv": z.get("phase") == "aktiv", "letzte_aktion": z.get("letzt"), "anzahl": z.get("anzahl"),
+                "drehzahl_prozent": z.get("drehzahl"), "nachlauf_s": z.get("nachlauf")}
+
+    async def async_turn_on(self, **kwargs) -> None:
+        await self.coordinator.async_atp_set(True)
+
+    async def async_turn_off(self, **kwargs) -> None:
+        await self.coordinator.async_atp_set(False)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
     c = hass.data[DOMAIN][entry.entry_id]
     add([
@@ -318,5 +344,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         EevSwitch(c, "eev_regelung_ha", "EEV-Regelung durch HA", "an", "mdi:valve"),
         BadSwitch(c, "badewunsch", "Badewunsch"),
         WwVentilSwitch(c, "ww_ventil_zurueck", "WW-Ventil zurückstellen"),
+        AbtaupumpeSwitch(c, "abtaupumpe", "Pumpe beim Abtauen hochfahren"),
         EevSwitch(c, "eev_regler_lernen", "EEV-Regler lernt", "lernen", "mdi:school-outline"),
     ])
