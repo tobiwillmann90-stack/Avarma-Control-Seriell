@@ -35,6 +35,7 @@ SCHREIB_ABSTAND = 30.0   # s zwischen zwei P33-Schreibvorgängen
 SCHREIB_MIN = 2          # Schritte Mindeständerung
 UEBERNAHME_NACH = 60.0   # s, so lange müssen alle Bedingungen erfüllt sein, bevor HA übernimmt
 ANLAUF = 300.0           # s nach Kompressorstart regelt die WP (Anfangsöffnung P103, Einschwingen)
+ANLAUF_MIN = 90.0        # s – frühestens dann endet der Anlauf über die Frequenz (P103 Haltezeit 60 s + Reserve)
 DATEN_MAX_ALTER = 15.0   # s ohne gültige Werte → Rückgabe, sobald wieder geschrieben werden kann
 HZ_MIN = 1               # Hz: erst wenn der Kompressor steht, regelt die WP (auch bei Mindestfrequenz regelt HA,
                          # damit die Vorsteuerung bei schlagartigem Frequenzabfall das Ventil mitschließt)
@@ -58,6 +59,9 @@ EINST = {
     "not_sh": ("Not-Rückgabe unter Überhitzung", "K", 0.0, 3.0, 0.1, 0.5),
     "not_dauer": ("Not-Rückgabe nach", "s", 10, 600, 5, 60),
     "not_pause": ("Not-Rückgabe Pause", "min", 1, 240, 1, 10),
+    # Früher übernehmen: Anlauf gilt als beendet, sobald der Kompressor diese Frequenz erreicht hat
+    # (frühestens ANLAUF_MIN nach dem Start). 0 = immer die volle Anlaufzeit abwarten.
+    "anlauf_hz": ("Übernahme ab Frequenz", "Hz", 0, 90, 1, 30),
 }
 STANDARD_KC = 6.0        # Schritte je K Regelabweichung
 STANDARD_TI = 180.0      # s Nachstellzeit
@@ -213,6 +217,8 @@ class EevRegler:
         self._band_test_t: dict[int, float] = {}
         self.test: dict[str, Any] | None = None
         self.test_t = -1e9
+        self._anlauf_fertig = False         # Übernahme-Frequenz in diesem Kompressorlauf schon erreicht
+        self._anlauf_alt = 1e9              # komp_seit des letzten Takts (fällt bei neuem Start)
         self.ff_t = -1e9
         self.meldungen: list[str] = []     # für das Logbuch (werden vom Aufrufer abgeholt)
 
@@ -258,7 +264,18 @@ class EevRegler:
         if m.hz < HZ_MIN:
             return "Kompressor aus"
         if m.komp_seit < ANLAUF:
-            return "Anlauf"
+            # Pro Kompressorlauf merken, dass die Übernahme-Frequenz erreicht war – sinkt die Frequenz danach
+            # wieder, gilt der Anlauf trotzdem als beendet (sonst Rückgabe/Übernahme im Wechsel).
+            if m.komp_seit < self._anlauf_alt:
+                self._anlauf_fertig = False
+            self._anlauf_alt = m.komp_seit
+            hz_grenze = self.e.get("anlauf_hz", 0)
+            if hz_grenze and m.komp_seit >= ANLAUF_MIN and m.hz >= hz_grenze:
+                self._anlauf_fertig = True
+            if not self._anlauf_fertig:
+                return "Anlauf"
+        else:
+            self._anlauf_alt = m.komp_seit
         if not (-5 <= m.sh <= 40 and 0 <= m.td <= 130 and -40 <= m.te <= 30 and 0 <= m.tc <= 80 and 0 <= m.eev <= 500):
             return "unplausible Messwerte"
         return None

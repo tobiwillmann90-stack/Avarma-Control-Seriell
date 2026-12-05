@@ -279,7 +279,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         + [RegelSollNumber(c, "regelung_raum_soll", "Regelung Raum-Soll", "soll", 22.0, 15, 26, 0.1, "°C", "mdi:home-thermometer"),
            RegelSollNumber(c, "regelung_max", "Regelung max. Verschiebung", "max", 5.0, 2, 10, 0.5, "K", "mdi:arrow-expand-vertical")]
         + [EevNumber(c, f) for f in ("soll", "min_oeffnung", "max_oeffnung", "sh_min", "dsh_min", "td_hoch",
-                                      "not_sh", "not_dauer", "not_pause")]
+                                      "not_sh", "not_dauer", "not_pause", "anlauf_hz")]
         + _rg_fein_numbers(c)
         + _uz_numbers(c)
         + [BadNumber(c, f) for f in ("ziel", "normal", "anstoss", "anstoss_min", "max_min")]

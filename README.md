@@ -39,6 +39,14 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.6.1
+
+- **EEV-Regler übernimmt früher:** Neue Einstellung **„EEV Übernahme ab Frequenz“** (Standard 30 Hz, 0 = aus).
+  - Der Anlauf gilt als beendet, sobald der Kompressor diese Frequenz erreicht, frühestens 90 s nach dem Start. Das deckt die Haltezeit P103 der Anfangsöffnung ab.
+  - Danach übernimmt HA wie gewohnt nach 1 Minute ohne Störung. Typisch sind das 2–3 Minuten nach dem Start statt 6.
+  - Sinkt die Frequenz danach wieder unter den Wert, regelt HA weiter.
+  - Bleibt der Kompressor unter der Frequenz, gilt wie bisher die volle Anlaufzeit von 5 Minuten.
+
 ### Neu in 1.6.0
 
 - **WW-Ventil zurückstellen** (Schalter auf dem Arbeitsstatus, standardmäßig aus): Nach der Warmwasserbereitung lässt die WP das Umschaltventil G1 auf Warmwasser stehen. Über das offene Ventil zirkuliert Speicherwasser durch Schwerkraft bis in die Außeneinheit.
