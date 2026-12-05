@@ -108,6 +108,17 @@ views:
           font-weight: '700'
           white-space: nowrap
           line-height: '1'
+      - type: state-label
+        entity: sensor.wp_uberhitzung
+        prefix: 'SH '
+        style:
+          left: 52.85%
+          top: 64%
+          color: '#ffffff'
+          font-size: 2.11cqw
+          font-weight: '700'
+          white-space: nowrap
+          line-height: '1'
       - type: custom:avarma-wert
         entity: sensor.wp_eev_schritte
         style:
