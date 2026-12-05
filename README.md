@@ -39,6 +39,10 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.6.5
+
+- **Arbeitsstatus:** Die Sauggas-Überhitzung steht jetzt im Live-Bild unter dem Verdichter, z. B. „SH 3,5 K“.
+
 ### Neu in 1.6.4
 
 - **Abtaupumpe:** Ob die Vorgabe wirkt, wird jetzt am Durchfluss geprüft und nicht mehr an der angezeigten Pumpenleistung. Register 4611 zeigt nur den Wert der WP-eigenen Regelung. Live-Test vom 05.12.: Bei 80 % stieg der Durchfluss von 14,1 auf 24,3 l/min, angezeigt wurden weiter 40 %.
