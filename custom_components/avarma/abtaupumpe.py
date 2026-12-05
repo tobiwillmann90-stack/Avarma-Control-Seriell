@@ -53,9 +53,11 @@ class Abtaupumpe:
             text = None
             if not z["geprueft"] and jetzt - datetime.fromisoformat(z["seit"]) >= timedelta(seconds=PRUEF_S):
                 z["geprueft"] = True
-                if pumpe is not None and pumpe < z["drehzahl"] - 10:
-                    text = (f"Abtaupumpe: Die WP übernimmt die Drehzahl nicht (Pumpe {pumpe:.0f} % statt "
-                            f"{z['drehzahl']} %)")
+                # Register 4611 zeigt nur den Wert der WP-eigenen Regelung, nicht die Vorgabe (gesehen 05.12.:
+                # 40 % angezeigt, Durchfluss 14,1 → 24,3 l/min). Deshalb am Durchfluss prüfen.
+                if z["q_vorher"] and q is not None and q < z["q_vorher"] * 1.15:
+                    text = (f"Abtaupumpe: Der Durchfluss steigt nicht ({_f(z['q_vorher'])} → {_f(q)} l/min) – "
+                            f"die WP übernimmt die Drehzahl offenbar nicht")
             if not z["an"]:
                 return self._zurueck(jetzt, "Funktion ausgeschaltet")
             if abtauen:
