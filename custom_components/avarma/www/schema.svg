@@ -43,9 +43,9 @@
 <rect x="1170" y="540" width="96" height="16" rx="8" fill="none" class="u"/>
 <rect x="1170" y="561" width="96" height="16" rx="8" fill="none" class="u"/>
 <path d="M1278 348 H1292 M1278 560 H1292" class="u"/>
-<path d="M677 285 H786" class="u"/><text x="786" y="310" class="l" text-anchor="end">Ps:MPa</text>
+<path d="M677 285 H786" class="u"/><text x="786" y="310" class="l" text-anchor="end">Ps:bar</text>
 <path d="M677 350 H786" class="u"/><text x="786" y="375" class="l" text-anchor="end">Ts:°C</text>
-<path d="M940 285 H1062" class="u"/><text x="1062" y="310" class="l" text-anchor="end">Pd:MPa</text>
+<path d="M940 285 H1062" class="u"/><text x="1062" y="310" class="l" text-anchor="end">Pd:bar</text>
 <path d="M940 350 H1062" class="u"/><text x="1062" y="375" class="l" text-anchor="end">Td:°C</text>
 <path d="M468 522 H556" class="u"/><text x="556" y="547" class="l" text-anchor="end">Tc:°C</text>
 <path d="M1088 588 V638 H1184" fill="none" class="u"/><text x="1184" y="663" class="l" text-anchor="end">Ty:°C</text>

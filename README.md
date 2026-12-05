@@ -39,6 +39,22 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.7.0
+
+- **Drücke in bar:** Im Live-Bild des Arbeitsstatus stehen Saug- und Hochdruck jetzt in bar statt MPa, z. B. „2,7“ über „Ps:bar“.
+- **Kältekreis-Ampel:** Ein Punkt unter „Ty“ im Live-Bild und der Sensor `sensor.wp_kaeltekreis_ampel`. Antippen zeigt Mittelwerte, Bewertung und Grenzen.
+  - **Grün:** alles im guten Bereich. **Gelb:** ein Wert außerhalb, aber unkritisch. **Rot:** ein Wert kritisch.
+  - **Grau:** Kompressor aus, Abtauung, nicht im Heizbetrieb oder Anlauf (die ersten 10 min).
+  - Bewertet werden Mittelwerte über 2 min:
+
+    | Wert | grün | gelb | sonst rot |
+    |---|---|---|---|
+    | Sauggas-Überhitzung | 1,5–8 K | 0,8–12 K | |
+    | Heißgas-Überhitzung | ab „Heißgas-Überhitzung mindestens“ bis 45 K | 4 K darunter bis 55 K | |
+    | Heißgastemperatur | bis „Heißgas: ab hier mehr Öffnung“ | bis 10 K darüber | |
+    | Unterkühlung | 1–15 K | 0,5–20 K | |
+    | Abstand Außenluft – Verdampfung | bis 11 K | bis 15 K | |
+
 ### Neu in 1.6.5
 
 - **Arbeitsstatus:** Die Sauggas-Überhitzung steht jetzt im Live-Bild unter dem Verdichter, z. B. „SH 3,5 K“.
