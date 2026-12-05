@@ -39,6 +39,10 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.6.3
+
+- Die Einstellungen „WW-Ventil Aus-Dauer“, „Abtaupumpe Drehzahl“ und „Abtaupumpe Nachlauf“ stehen jetzt auch im Block „Hydraulik“ auf dem Arbeitsstatus.
+
 ### Neu in 1.6.2
 
 - **Pumpe beim Abtauen hochfahren** (Schalter auf dem Arbeitsstatus im Block „Hydraulik“, standardmäßig aus). Beim Abtauen holt sich die WP die Wärme aus dem Heizwasser, der Vorlauf fällt dabei einige Kelvin unter den Rücklauf.

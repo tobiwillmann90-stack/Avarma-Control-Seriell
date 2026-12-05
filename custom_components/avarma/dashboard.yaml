@@ -744,6 +744,16 @@ views:
       - letzte_aktion
       grid_options:
         columns: full
+    - type: entities
+      grid_options:
+        columns: full
+      entities:
+      - entity: number.wp_ww_ventil_aus_dauer
+        name: WW-Ventil Aus-Dauer
+      - entity: number.wp_abtaupumpe_drehzahl
+        name: Abtaupumpe Drehzahl
+      - entity: number.wp_abtaupumpe_nachlauf
+        name: Abtaupumpe Nachlauf
     - type: statistics-graph
       title: Energie pro Tag
       entities:
