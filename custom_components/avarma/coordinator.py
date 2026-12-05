@@ -28,6 +28,7 @@ from .params import P as PARAMS, addr
 from .badewunsch import Badewunsch
 from .wwventil import WwVentil
 from .abtaupumpe import Abtaupumpe
+from .kaeltekreis import Ampel
 from .const import BETRIEB
 
 _LOGGER = logging.getLogger(__name__)
@@ -1546,6 +1547,21 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
         if wert is not None or text:
             self._store.async_delay_save(lambda: self.acc, 5)
             self.async_update_listeners()
+
+    # ------------------------------------------------------------ Kältekreis-Ampel
+    def kaeltekreis(self) -> str:
+        if getattr(self, "_ampel", None) is None:
+            self._ampel = Ampel()
+        t = lambda a: None if self.s(a) is None or self.s(a) == -32768 else self.s(a) / 10  # noqa: E731
+        ts, te, td, tc, ty, ta = t(4361), t(4385), t(4359), t(4386), t(4364), t(4360)
+        d = lambda a, b: None if a is None or b is None else a - b  # noqa: E731
+        start = self.eev.z.get("komp_start_wand")
+        e = self.eev.e
+        return self._ampel.bewerte(
+            time.monotonic(), laeuft=self.compressor_running, heizen=bool((self.u(REG_OUTPUTS) or 0) & 1),
+            abtauen=bool((self.u(REG_STATUS) or 0) & 16), laufzeit=None if not start else time.time() - start,
+            messung={"sh": d(ts, te), "dsh": d(td, tc), "td": td, "uk": d(tc, ty), "abstand": d(ta, te)},
+            dsh_min=e.get("dsh_min", 12.0), td_hoch=e.get("td_hoch", 90.0))
 
     # ------------------------------------------------------------ Pumpe beim Abtauen
     @property

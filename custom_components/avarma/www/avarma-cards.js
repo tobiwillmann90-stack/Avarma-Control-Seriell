@@ -72,14 +72,52 @@ class AvarmaWert extends HTMLElement {
     const st = hass && this._config && hass.states[this._config.entity];
     let t = "–";
     if (st && st.state !== "unavailable" && st.state !== "unknown") {
-      t = hass.formatEntityState ? hass.formatEntityState(st) : st.state;
       const u = st.attributes.unit_of_measurement;
-      if (u && t.endsWith(u)) t = t.slice(0, -u.length).trim();
+      const faktor = { MPa: 10, kPa: 0.01, bar: 1, psi: 0.0689476 }[u];
+      if (this._config.einheit === "bar" && faktor !== undefined && !isNaN(parseFloat(st.state))) {
+        // Druck in bar umrechnen (die WP liefert MPa), eine Nachkommastelle, deutsches Komma
+        t = (parseFloat(st.state) * faktor).toFixed(1).replace(".", ",");
+      } else {
+        t = hass.formatEntityState ? hass.formatEntityState(st) : st.state;
+        if (u && t.endsWith(u)) t = t.slice(0, -u.length).trim();
+      }
     }
     if (this.textContent !== t) this.textContent = t;
   }
 }
 if (!customElements.get("avarma-wert")) customElements.define("avarma-wert", AvarmaWert);
+
+// Kältekreis-Ampel: farbiger Punkt (grün/gelb/rot/grau) nach sensor.wp_kaeltekreis_ampel; Tippen öffnet die Details.
+class AvarmaAmpel extends HTMLElement {
+  setConfig(config) {
+    this._config = config;
+    if (!this._bound) {
+      this._bound = true;
+      this.style.cursor = "pointer";
+      this.style.display = "block";
+      this.style.borderRadius = "50%";
+      this.style.transition = "background-color .6s, box-shadow .6s";
+      this.addEventListener("click", () => {
+        this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: this._config.entity } }));
+      });
+    }
+    const g = this._config.groesse || "3.2cqw";
+    this.style.width = g;
+    this.style.height = g;
+  }
+
+  set hass(hass) {
+    const st = hass && this._config && hass.states[this._config.entity];
+    const farbe = { "grün": "#2ecc71", "gelb": "#f1c40f", "rot": "#e74c3c" }[st && st.state] || "#4a4f55";
+    if (this._farbe !== farbe) {
+      this._farbe = farbe;
+      this.style.backgroundColor = farbe;
+      this.style.boxShadow = farbe === "#4a4f55" ? "none" : `0 0 1.2cqw ${farbe}`;
+    }
+    this.title = (st && st.attributes.text) || "";
+  }
+}
+if (!customElements.get("avarma-ampel")) customElements.define("avarma-ampel", AvarmaAmpel);
 
 if (!customElements.get("avarma-schema-card")) {
   customElements.define("avarma-schema-card", AvarmaSchemaCard);
