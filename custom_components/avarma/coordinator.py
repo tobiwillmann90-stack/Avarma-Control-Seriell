@@ -27,6 +27,7 @@ from . import const as _const
 from .params import P as PARAMS, addr
 from .badewunsch import Badewunsch
 from .wwventil import WwVentil
+from .abtaupumpe import Abtaupumpe
 from .const import BETRIEB
 
 _LOGGER = logging.getLogger(__name__)
@@ -1545,6 +1546,65 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
         if wert is not None or text:
             self._store.async_delay_save(lambda: self.acc, 5)
             self.async_update_listeners()
+
+    # ------------------------------------------------------------ Pumpe beim Abtauen
+    @property
+    def atp(self) -> Abtaupumpe:
+        z = self.acc.setdefault("abtaupumpe", {})
+        if getattr(self, "_atp", None) is None or self._atp.z is not z:
+            self._atp = Abtaupumpe(z)
+        return self._atp
+
+    async def _atp_schreib(self, writes: list[tuple[int, int]]) -> None:
+        for addr_, wert in writes:
+            await self.client.write_register(addr_, wert)
+            self.zaehle_schreiben(addr_, "Abtaupumpe")
+
+    async def async_atp_tick(self) -> None:
+        a = self.atp
+        if not getattr(self, "_atp_start", False):
+            self._atp_start = True
+            if a.aktiv:  # Rest eines früheren Laufs (Absturz): Vorgabe zurücknehmen
+                try:
+                    await self._atp_schreib(a.notaus())
+                    logbook.async_log_entry(self.hass, "Wärmepumpe", "Abtaupumpe: Vorgabe aus früherem Lauf zurückgenommen", DOMAIN)
+                except ModbusError as err:
+                    self._atp_start = False
+                    _LOGGER.warning("Abtaupumpe: Zurücknehmen beim Start fehlgeschlagen: %s", err)
+                return
+        status = self.u(REG_STATUS)
+        q = self.s(4368)
+        vorher = dict(a.z)
+        writes, text = a.tick(dt_util.now(), abtauen=None if status is None else bool(status & 16),
+                              pumpe=self.s(4611), q=None if q is None else q / 10)
+        if writes:
+            try:
+                await self._atp_schreib(writes)
+            except ModbusError as err:
+                a.z.clear()
+                a.z.update(vorher)
+                _LOGGER.warning("Abtaupumpe: Schreiben fehlgeschlagen: %s", err)
+                return
+        if text:
+            logbook.async_log_entry(self.hass, "Wärmepumpe", text, DOMAIN)
+        if writes or text:
+            self._store.async_delay_save(lambda: self.acc, 5)
+            self.async_update_listeners()
+
+    async def async_atp_set(self, on: bool) -> None:
+        self.atp.z["an"] = on
+        logbook.async_log_entry(self.hass, "Wärmepumpe", "Pumpe beim Abtauen hochfahren " + ("eingeschaltet" if on else "ausgeschaltet"), DOMAIN)
+        self._store.async_delay_save(lambda: self.acc, 5)
+        self.async_update_listeners()
+        await self.async_atp_tick()
+
+    async def async_atp_notaus(self) -> None:
+        if self.atp.aktiv:
+            try:
+                await self._atp_schreib(self.atp.notaus())
+                await self._store.async_save(self.acc)
+            except ModbusError as err:
+                _LOGGER.error("Abtaupumpe: Vorgabe beim Beenden nicht zurückgenommen: %s", err)
 
     async def async_wwv_set(self, on: bool) -> None:
         self.wwv.z["an"] = on

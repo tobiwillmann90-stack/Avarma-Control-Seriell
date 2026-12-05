@@ -723,10 +723,22 @@ views:
       icon: mdi:water-boiler
       grid_options:
         columns: 8
+    - type: heading
+      heading: Hydraulik
+      heading_style: subtitle
     - type: tile
       entity: switch.wp_ww_ventil_zuruckstellen
       name: WW-Ventil nach Warmwasser zurückstellen
       icon: mdi:valve-closed
+      state_content:
+      - state
+      - letzte_aktion
+      grid_options:
+        columns: full
+    - type: tile
+      entity: switch.wp_pumpe_beim_abtauen_hochfahren
+      name: Pumpe beim Abtauen hochfahren
+      icon: mdi:pump
       state_content:
       - state
       - letzte_aktion
