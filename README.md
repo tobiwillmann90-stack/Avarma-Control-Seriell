@@ -39,9 +39,9 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
-### Neu in 1.7.2
+### Neu in 1.7.3
 
-- **Kältekreis-Ampel:** Während der Warmwasserbereitung wird nicht bewertet, die Ampel ist grau. Auf die Speicherwendel geht ein hoher Vorlauf (50 °C und mehr), da liegt die Kondensation lastbedingt weit über dem Vorlauf. Die Heizbetriebs-Grenzen passen dort nicht.
+- Die Änderung aus 1.7.2 ist zurückgenommen: Die Kältekreis-Ampel bewertet auch die Warmwasserbereitung wieder.
 
 ### Neu in 1.7.1
 
