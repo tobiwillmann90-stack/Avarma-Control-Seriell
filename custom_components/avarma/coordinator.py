@@ -1554,13 +1554,16 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
             self._ampel = Ampel()
         t = lambda a: None if self.s(a) is None or self.s(a) == -32768 else self.s(a) / 10  # noqa: E731
         ts, te, td, tc, ty, ta = t(4361), t(4385), t(4359), t(4386), t(4364), t(4360)
+        vl, rl = t(4366), t(4365)
         d = lambda a, b: None if a is None or b is None else a - b  # noqa: E731
         start = self.eev.z.get("komp_start_wand")
         e = self.eev.e
         return self._ampel.bewerte(
             time.monotonic(), laeuft=self.compressor_running, heizen=bool((self.u(REG_OUTPUTS) or 0) & 1),
             abtauen=bool((self.u(REG_STATUS) or 0) & 16), laufzeit=None if not start else time.time() - start,
-            messung={"sh": d(ts, te), "dsh": d(td, tc), "td": td, "uk": d(tc, ty), "abstand": d(ta, te)},
+            messung={"sh": d(ts, te), "dsh": d(td, tc), "td": td, "uk": d(tc, ty), "abstand": d(ta, te),
+                     "th_vl": d(tc, vl), "spreizung": d(vl, rl)},
+            hz=self.u(REG_FREQ), hub=d(tc, te),
             dsh_min=e.get("dsh_min", 12.0), td_hoch=e.get("td_hoch", 90.0))
 
     # ------------------------------------------------------------ Pumpe beim Abtauen
