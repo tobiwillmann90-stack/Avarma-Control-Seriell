@@ -39,6 +39,10 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.7.4
+
+- Kältekreis-Ampel: „Kondensation über Vorlauf“ ist bei Teillast bis **5 K** grün (vorher 4 K).
+
 ### Neu in 1.7.3
 
 - Die Änderung aus 1.7.2 ist zurückgenommen: Die Kältekreis-Ampel bewertet auch die Warmwasserbereitung wieder.
@@ -51,7 +55,7 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
   |---|---|---|---|---|
   | Unterkühlung | 1–10 K | 1–20 K | 0,5–15 K | 0,5–25 K |
   | Abstand Luft – Verdampfung | bis 8 K | bis 11 K | bis 12 K | bis 15 K |
-  | Kondensation über Vorlauf | bis 4 K | bis 10 K | bis 8 K | bis 15 K |
+  | Kondensation über Vorlauf | bis 5 K | bis 10 K | bis 8 K | bis 15 K |
   | Spreizung Heizwasser | 2–8 K | 2–8 K | 1–10 K | 1–10 K |
 
   Überhitzungen und Heißgastemperatur bleiben wie in 1.7.0.

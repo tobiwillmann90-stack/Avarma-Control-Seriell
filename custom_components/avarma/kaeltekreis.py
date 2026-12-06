@@ -41,7 +41,7 @@ def grenzen(volllast: bool, dsh_min: float = 12.0, td_hoch: float = 90.0) -> dic
         "uk": ("Unterkühlung", (1.0, 20.0) if volllast else (1.0, 10.0), (0.5, 25.0) if volllast else (0.5, 15.0)),
         "abstand": ("Abstand Luft–Verdampfung", (-5.0, 11.0) if volllast else (-5.0, 8.0),
                     (-10.0, 15.0) if volllast else (-10.0, 12.0)),
-        "th_vl": ("Kondensation über Vorlauf", (-1.0, 10.0) if volllast else (-1.0, 4.0),
+        "th_vl": ("Kondensation über Vorlauf", (-1.0, 10.0) if volllast else (-1.0, 5.0),
                   (-3.0, 15.0) if volllast else (-3.0, 8.0)),
         "spreizung": ("Spreizung Heizwasser", (2.0, 8.0), (1.0, 10.0)),
     }
