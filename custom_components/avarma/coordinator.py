@@ -1563,7 +1563,7 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
             abtauen=bool((self.u(REG_STATUS) or 0) & 16), laufzeit=None if not start else time.time() - start,
             messung={"sh": d(ts, te), "dsh": d(td, tc), "td": td, "uk": d(tc, ty), "abstand": d(ta, te),
                      "th_vl": d(tc, vl), "spreizung": d(vl, rl)},
-            hz=self.u(REG_FREQ), hub=d(tc, te),
+            hz=self.u(REG_FREQ), hub=d(tc, te), warmwasser=self.betrieb_jetzt() == "Warmwasser",
             dsh_min=e.get("dsh_min", 12.0), td_hoch=e.get("td_hoch", 90.0))
 
     # ------------------------------------------------------------ Pumpe beim Abtauen
