@@ -59,7 +59,6 @@ class Ampel:
 
     def bewerte(self, now: float, *, laeuft: bool | None, heizen: bool, abtauen: bool, laufzeit: float | None,
                 messung: dict[str, float | None], hz: float | None = None, hub: float | None = None,
-                warmwasser: bool = False,
                 dsh_min: float = 12.0, td_hoch: float = 90.0) -> str:
         if abtauen:
             self._abtau_vorher = True
@@ -68,9 +67,6 @@ class Ampel:
             self._abtau_vorher, self._abtau_ende = False, now
         if not laeuft:
             return self._grau("Kompressor aus")
-        if warmwasser:
-            # Speicherwendel, hoher Vorlauf: andere Verhältnisse als im Heizbetrieb – nicht bewerten
-            return self._grau("Warmwasserbereitung (wird nicht bewertet)")
         if not heizen:
             return self._grau("nicht im Heizbetrieb")
         if laufzeit is not None and laufzeit < ANLAUF_S:
