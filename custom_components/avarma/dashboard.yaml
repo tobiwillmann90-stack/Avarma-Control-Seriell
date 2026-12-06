@@ -2354,24 +2354,27 @@ views:
       vertical: true
       grid_options:
         columns: 4
+    - type: tile
+      entity: sensor.wp_kaeltekreis_ampel
+      name: Kältekreis-Ampel
+      icon: mdi:traffic-light
+      state_content:
+      - state
+      - text
     - type: markdown
       content: |-
-        {% set run = is_state('binary_sensor.wp_kompressor_lauft','on') %}{% set ts = states('sensor.wp_sauggas_ts')|float(0) %}{% set ty = states('sensor.wp_ty_kaltemittel_flussig')|float(0) %}{% set tl = states('sensor.wp_verdampfungstemperatur')|float(0) %}{% set th = states('sensor.wp_kondensationstemperatur')|float(0) %}{% set ta = states('sensor.wp_aussentemperatur')|float(0) %}{% set vl = states('sensor.wp_vorlauf_tout')|float(0) %}{% set rl = states('sensor.wp_rucklauf_tin')|float(0) %}{% macro amp(v, g1, y1, y2, r2) %}{% if v < g1 %}🔴{% elif v < y1 %}🟡{% elif v <= y2 %}🟢{% elif v <= r2 %}🟡{% else %}🔴{% endif %}{% endmacro %}## Kältekreis-Ampel
-        {% if not run %}> ℹ️ **Der Kompressor steht.** Die Kennwerte sind nur im Betrieb aussagekräftig – im Stillstand gleichen sich die Drücke an. Die Tabelle zeigt deshalb nur Werte, wenn der Kompressor läuft.
+        {% set e = 'sensor.wp_kaeltekreis_ampel' %}{% set farbe = states(e) %}{% set punkt = {'grün':'🟢','gelb':'🟡','rot':'🔴'} %}{% set werte = state_attr(e,'werte') or {} %}## Kältekreis-Ampel {{ punkt.get(farbe,'⚪') }}
+        **{{ state_attr(e,'text') or 'keine Daten' }}**{% if state_attr(e,'grenzen') %} · Grenzen: {{ state_attr(e,'grenzen') }} (Ø {{ state_attr(e,'frequenz_mittel') }} Hz){% endif %}
 
-        {% endif %}| Kennwert | Formel | aktuell | Richtwert | |
-        |---|---|---:|---|:-:|
-        {% if run %}| **Überhitzung** | Ts − TL | {{ (ts-tl)|round(1) }} K | 2 … 8 K | {{ amp(ts-tl, 1, 2, 8, 12) }} |
-        | **Unterkühlung** | TH − Ty | {{ (th-ty)|round(1) }} K | 1 … 8 K | {{ amp(th-ty, 0, 1, 8, 12) }} |
-        | **Temperaturhub** | TH − TL | {{ (th-tl)|round(1) }} K | ≤ 40 K | {{ amp(th-tl, -99, -99, 40, 50) }} |
-        | **Abstand Luft → Verdampfung** | Außen − TL | {{ (ta-tl)|round(1) }} K | 3 … 10 K | {{ amp(ta-tl, 1, 3, 10, 14) }} |
-        | **Abstand Kondensation → Vorlauf** | TH − TOut | {{ (th-vl)|round(1) }} K | 1 … 6 K | {{ amp(th-vl, -1, 1, 6, 10) }} |
-        | **Spreizung Heizwasser** | TOut − TIn | {{ (vl-rl)|round(1) }} K | 3 … 7 K | {{ amp(vl-rl, 1, 3, 7, 10) }} |
-        {% else %}| alle Kennwerte | – | – | – | ⚪ |
+        {% if werte %}| Kennwert | Ø 2 min | grün | gelb | |
+        |---|---:|---|---|:-:|
+        {% for name, w in werte.items() %}| {{ name }} | {{ w.mittel|string|replace('.',',') }} {{ w.einheit }} | {{ w.gruen[0]|string|replace('.',',') if w.gruen[0] > -50 else '' }} … {{ w.gruen[1]|string|replace('.',',') }} | {{ w.gelb[0]|string|replace('.',',') if w.gelb[0] > -50 else '' }} … {{ w.gelb[1]|string|replace('.',',') }} | {{ punkt.get(w.bewertung,'') }} |
+        {% endfor %}{% if state_attr(e,'temperaturhub') is not none %}| Temperaturhub (zur Info) | {{ state_attr(e,'temperaturhub')|string|replace('.',',') }} K | – | – | |
+        {% endif %}{% else %}> ℹ️ Gerade keine Bewertung: {{ state_attr(e,'text') or 'Kompressor aus' }}. Bewertet wird nur im Heizbetrieb bei laufendem Kompressor, ab 10 min nach dem Start und 5 min nach einer Abtauung.
         {% endif %}
-        🟢 im Richtwert · 🟡 auffällig, beobachten · 🔴 deutlich daneben
+        🟢 im guten Bereich · 🟡 auffällig, beobachten · 🔴 deutlich daneben · ⚪ keine Bewertung
 
-        _Richtwerte sind allgemeine Erfahrungswerte für Luft/Wasser-Wärmepumpen mit R290, keine Herstellerangaben. Kurz nach dem Start, beim Abtauen und während der Ölrückführung sind Ausreißer normal – entscheidend ist der stabile Betrieb über einige Minuten._
+        _Gemittelt über 2 Minuten. Unter 45 Hz gelten die Teillast-Grenzen, darüber die Volllast-Grenzen: Bei Volllast brauchen Verdampfer und Verflüssiger mehr Temperaturdifferenz, und die Unterkühlung steigt. Die Grenzen sind Erfahrungswerte aus dem Betrieb dieser Anlage, keine Herstellerangaben._
       grid_options:
         columns: full
     - type: history-graph
@@ -2418,9 +2421,9 @@ views:
 
         **Unterkühlung (TH − Ty).** Um so viel ist das flüssige Kältemittel nach dem Wärmetauscher kälter als der Kondensationspunkt.
         - **sehr klein (< 1 K):** eher zu wenig Kältemittel – zusammen mit hoher Überhitzung ein typisches Zeichen für einen Kältemittelverlust.
-        - **sehr groß (> 10 K):** eher zu viel Kältemittel oder Probleme im Wärmetauscher.
+        - **groß:** Bei Teillast (unter 45 Hz) sind über 10 K auffällig – eher zu viel Kältemittel oder Probleme im Wärmetauscher. Bei Volllast steigt die Unterkühlung lastbedingt (hier bis etwa 20 K).
 
-        **Temperaturhub (TH − TL).** So viel „Höhe“ muss der Verdichter überwinden. **Je kleiner, desto effizienter** (höherer COP). Ein niedriger Vorlauf (Fußbodenheizung, flache Heizkurve) hält den Hub klein.
+        **Temperaturhub (TH − TL).** So viel „Höhe“ muss der Verdichter überwinden. **Je kleiner, desto effizienter** (höherer COP). Er setzt sich zusammen aus Vorlauf − Außenluft (durch Heizkurve und Wetter vorgegeben) plus den beiden Abständen an Verflüssiger und Verdampfer – deshalb wird er nicht selbst bewertet, sondern über diese beiden Abstände. Ein niedriger Vorlauf (Fußbodenheizung, flache Heizkurve) hält den Hub klein.
 
         **Abstand Außen → TL.** Wird der Abstand immer größer (> 12 K), ist der Verdampfer vereist oder der Lüfter fördert zu wenig Luft → Abtauung fällig.
 

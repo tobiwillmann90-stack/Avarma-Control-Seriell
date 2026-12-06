@@ -39,6 +39,21 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.7.1
+
+- **Kältekreis-Ampel nach Last:** Unter 45 Hz gelten Teillast-Grenzen, darüber Volllast-Grenzen. Bei Volllast brauchen die Wärmetauscher mehr Temperaturdifferenz, und die Unterkühlung steigt.
+
+  | Wert | grün Teillast | grün Volllast | gelb Teillast | gelb Volllast |
+  |---|---|---|---|---|
+  | Unterkühlung | 1–10 K | 1–20 K | 0,5–15 K | 0,5–25 K |
+  | Abstand Luft – Verdampfung | bis 8 K | bis 11 K | bis 12 K | bis 15 K |
+  | Kondensation über Vorlauf | bis 4 K | bis 10 K | bis 8 K | bis 15 K |
+  | Spreizung Heizwasser | 2–8 K | 2–8 K | 1–10 K | 1–10 K |
+
+  Überhitzungen und Heißgastemperatur bleiben wie in 1.7.0.
+- Die ersten **5 min nach einer Abtauung** werden nicht bewertet (Übergangswerte nach dem Umschalten).
+- Die Seite **Kältekreis** zeigt jetzt dieselbe Bewertung wie der Punkt im Live-Bild: Mittelwert, Grenzen und Farbe je Kennwert, dazu der Temperaturhub zur Info und eine Kachel „Kältekreis-Ampel“. Die alte Tabelle mit festen Richtwerten ist ersetzt.
+
 ### Neu in 1.7.0
 
 - **Drücke in bar:** Im Live-Bild des Arbeitsstatus stehen Saug- und Hochdruck jetzt in bar statt MPa, z. B. „2,7“ über „Ps:bar“.
