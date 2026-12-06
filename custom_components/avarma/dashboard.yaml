@@ -13,6 +13,12 @@ views:
     - type: custom:avarma-schema-card
       image: /avarma_static/schema.svg?v=19
       elements:
+      - type: custom:avarma-kreislauf
+        style:
+          left: 50%
+          top: 50%
+          width: 100%
+          height: 100%
       - type: state-label
         entity: sensor.wp_aussentemperatur
         style:
