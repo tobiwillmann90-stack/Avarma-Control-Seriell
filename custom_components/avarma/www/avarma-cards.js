@@ -133,7 +133,7 @@ const KL_ENT = {
   td: "sensor.wp_heissgas_td", ts: "sensor.wp_sauggas_ts", ty: "sensor.wp_ty_kaltemittel_flussig",
   tc: "sensor.wp_verdampfer_tc", tk: "sensor.wp_kondensationstemperatur", tout: "sensor.wp_vorlauf_tout",
   tin: "sensor.wp_rucklauf_tin", q: "sensor.wp_durchfluss_q", hz: "sensor.wp_kompressor_frequenz",
-  vw: "binary_sensor.wp_ausgang_4_wege_ventil", abt: "binary_sensor.wp_abtauung_aktiv", betrieb: "sensor.wp_betrieb_aktuell",
+  vw: "binary_sensor.wp_ausgang_4_wege_ventil", sh: "sensor.wp_uberhitzung", abt: "binary_sensor.wp_abtauung_aktiv", betrieb: "sensor.wp_betrieb_aktuell",
 };
 // Leitungen (gleiche Koordinaten wie schema.svg). Gezeichnet in Heiz-Richtung bzw. vom Ventil weg.
 const KL_ROHR = {
@@ -196,7 +196,10 @@ class AvarmaKreislauf extends HTMLElement {
       .txt{font:600 21px Arial,Helvetica,sans-serif;fill:#e8eef5}
       .klein{font:500 14px Arial,Helvetica,sans-serif;fill:#9fb0c2}
       @keyframes klpuls{0%,100%{fill-opacity:.10}50%{fill-opacity:.30}}
-      .puls{animation:klpuls 1.6s ease-in-out infinite}`;
+      .puls{animation:klpuls 1.6s ease-in-out infinite}
+      @keyframes klwelle{to{transform:translateX(-24px)}}
+      .welle{animation:klwelle 2.4s linear infinite;fill-opacity:.8;stroke:#d6ecff;stroke-width:1.2;stroke-opacity:.7;transition:fill .8s}
+      .fluessig{transition:transform 1.5s ease-in-out}`;
     this._root.appendChild(st);
     const vb = "230 170 1230 670";
     // Ebene 1: Farben und Glühen (ändert sich nur bei neuen Werten)
@@ -218,7 +221,7 @@ class AvarmaKreislauf extends HTMLElement {
     }
     // Behälter dezent einfärben: Verdichter (pulsiert, solange er läuft), Abscheider, Sammler
     this._verd = this._el("rect", { x: 828, y: 434, width: 104, height: 136, class: "tafel", "fill-opacity": 0.12 }, s1);
-    this._absch = this._el("rect", { x: 636, y: 484, width: 78, height: 92, class: "tafel", "fill-opacity": 0.18 }, s1);
+    this._absch = this._el("rect", { x: 636, y: 484, width: 78, height: 92, class: "tafel", "fill-opacity": 0.06 }, s1);
     this._samm = this._el("rect", { x: 1068, y: 427, width: 40, height: 86, class: "tafel", "fill-opacity": 0.2 }, s1);
     // Lamellen des Verdampfers (12) und Platten des Wärmetauschers (12, abwechselnd Kältemittel/Wasser)
     this._lam = [];
@@ -279,6 +282,29 @@ class AvarmaKreislauf extends HTMLElement {
     fl2(1142, 318, 136, 272, "q");
     fl2(358, 343, 104, 228, "tc");
     fl2(1160, 182, 286, 40, "abt");
+    fl2(634, 482, 82, 96, "sh");
+
+    // Abscheider (Akkumulator) vor dem Verdichter: geschätzter Füllstand mit Wellen, Blasen (verdampft),
+    // Tropfen (nasses Sauggas), Dampf zur U-Rohr-Öffnung und angesaugtes Gas im U-Rohr
+    const d2 = this._el("defs", {}, s2);
+    const cp = this._el("clipPath", { id: id + "a" }, d2);
+    this._el("rect", { x: 636, y: 484, width: 78, height: 92 }, cp);
+    const ak = this._el("g", { "clip-path": `url(#${id}a)` }, s2);
+    this._flHub = this._el("g", { class: "fluessig" }, ak);
+    this._flHub.style.transform = "translateY(700px)";
+    let w = "M600 0";
+    for (let x = 600; x < 770; x += 24) w += " q6 -3 12 0 t12 0";
+    this._flWelle = this._el("path", { d: w + " V130 H600 Z", class: "welle", fill: "#4aa3ff" }, this._flHub);
+    const kreis = (r, fill, op) => this._el("circle", { r, fill, opacity: 0, cx: -50, cy: -50 }, ak);
+    this._bl = Array.from({ length: 10 }, (_, i) => ({ el: kreis(1.2 + (i % 4) * 0.45, "#e4f3ff"), on: 0 }));
+    this._dp = Array.from({ length: 10 }, () => ({ el: kreis(1.5, "#cfe3f5"), on: 0 }));
+    this._tr = Array.from({ length: 4 }, () => ({ el: kreis(2.4, "#8fcbff"), on: 0 }));
+    const uRohr = "M688 497 V563 A8 8 0 0 0 704 563 V482";
+    this._el("path", { d: uRohr, fill: "none", stroke: "#e8eef5", "stroke-width": 8, "stroke-linecap": "butt" }, s2);
+    this._el("path", { d: uRohr, fill: "none", stroke: "#0b1219", "stroke-width": 4.5, "stroke-linecap": "butt" }, s2);
+    this._el("circle", { cx: 696, cy: 571, r: 1.4, fill: "#e8eef5" }, s2); // Ölrückführbohrung
+    this._pk.U = this._el("path", { d: uRohr, class: "punkte", "stroke-width": 2.6, "stroke-dasharray": "0.1 9", opacity: 0 }, s2);
+    this._flT = this._el("text", { x: 675, y: 604, "text-anchor": "middle", class: "klein" }, s2);
 
     this._root.append(s1, s2, s3);
     this._hitEnt = {};
@@ -305,6 +331,8 @@ class AvarmaKreislauf extends HTMLElement {
     const hz = n("hz") || 0, q = n("q") || 0;
     const umgekehrt = s("vw") === "off";
     const abt = s("abt") === "on";
+    this._akt = { sh: n("sh"), hz, vw: s("vw") === "on" ? true : s("vw") === "off" ? false : undefined };
+    if (!this._seedStart && hass.callApi) { this._seedStart = true; this._vorlauf(hass); }
     const key = JSON.stringify([T, hz, q, umgekehrt, abt, s("betrieb")]);
     if (key === this._key) return;
     this._key = key;
@@ -333,6 +361,9 @@ class AvarmaKreislauf extends HTMLElement {
     this._verd.style.fill = hot;
     this._verd.classList.toggle("puls", hz > 0);
     this._absch.style.fill = klFarbe(T.ts).c;
+    this._flWelle.style.fill = klFarbe(T.tc !== null ? T.tc : T.ts).c;
+    this._pk.U.style.opacity = vK ? 0.8 : 0;
+    if (vK) bewegt.push([this._pk.U, vK * 0.6]);
     this._samm.style.fill = klFarbe(T.ty).c;
 
     // 4-Wege-Ventil
@@ -402,6 +433,7 @@ class AvarmaKreislauf extends HTMLElement {
       const dt = (now - last) / 1000;
       if (dt < 0.033) return; // ~30 Bilder/s reichen
       last = now;
+      this._partikel(Math.min(dt, 0.1));
       for (const [el, v] of this._lauf) {
         const o = (this._off.get(el) || 0) - v * Math.min(dt, 0.1);
         this._off.set(el, o % 10000);
@@ -416,8 +448,141 @@ class AvarmaKreislauf extends HTMLElement {
     this._raf = null;
   }
 
-  connectedCallback() { if (this._lauf && this._lauf.length) this._start(); }
-  disconnectedCallback() { this._stop(); }
+  // Füllstand-Schätzung (in %): Zufluss bei nassem Sauggas (Überhitzung < 1,5 K), Schwall nach jeder Abtauung
+  // (Kondensat aus dem Lamellenverdampfer) und kleiner beim Umschalten in die Abtauung; Abnahme durch Verdampfen und
+  // Ölrückführbohrung, schneller bei höherer Überhitzung und Frequenz. Messspitzen rund ums Umschalten werden ignoriert.
+  _schritt(dt, sh, hz, vw) {
+    if (vw === undefined || vw === null) return;
+    if (this._vwPrev !== undefined && vw !== this._vwPrev) {
+      this._lvl = (this._lvl || 0) + (vw ? 25 : 8);
+      this._umT = 0;
+      if (vw) this._schwallT = 0;
+    }
+    this._vwPrev = vw;
+    this._umT = (this._umT ?? 1e9) + dt;
+    this._schwallT = (this._schwallT ?? 1e9) + dt;
+    if (sh !== null && sh !== undefined && !isNaN(sh) && sh > -3 && this._umT > 40) this._shLast = sh;
+    const shv = this._shLast ?? 5;
+    let L = this._lvl ?? 10;
+    hz = hz || 0;
+    if (hz > 0) {
+      const k = Math.min(hz, 100) / 60;
+      const zu = (Math.max(0, 1.5 - shv) / 1.5) * 0.5 * k;
+      const ab = 0.04 * k * (1 + Math.max(0, shv) / 4);
+      L += (zu - (L > 0 ? ab : 0)) * dt;
+    } else {
+      L -= 0.005 * dt;
+    }
+    this._lvl = Math.max(0, Math.min(85, L));
+    this._nass = hz > 0 && (shv < 1.5 || this._schwallT < 45);
+  }
+
+  async _vorlauf(hass) {
+    // die letzten 90 min nachrechnen, damit der Füllstand nicht bei null beginnt
+    try {
+      const start = new Date(Date.now() - 90 * 60e3).toISOString();
+      const ids = [this._ent.sh, this._ent.hz, this._ent.vw].join(",");
+      const h = await hass.callApi("GET", `history/period/${start}?filter_entity_id=${ids}&minimal_response&no_attributes`);
+      const ev = [];
+      for (const arr of h || []) {
+        const e = arr[0] && arr[0].entity_id;
+        for (const x of arr) ev.push([Date.parse(x.last_changed), e, x.state]);
+      }
+      ev.push([Date.now(), null, null]);
+      ev.sort((a, b) => a[0] - b[0]);
+      const cur = {};
+      let t = null;
+      this._lvl = 10;
+      for (const [ts, e, v] of ev) {
+        if (t !== null && cur.vw !== undefined) {
+          let dt = (ts - t) / 1000;
+          while (dt > 0) { const d = Math.min(dt, 2); this._schritt(d, cur.sh, cur.hz, cur.vw); dt -= d; }
+        }
+        if (e === this._ent.sh) cur.sh = parseFloat(v);
+        else if (e === this._ent.hz) cur.hz = parseFloat(v) || 0;
+        else if (e === this._ent.vw && (v === "on" || v === "off")) cur.vw = v === "on";
+        t = ts;
+      }
+    } catch (err) {
+      this._lvl = 10;
+    }
+    this._seeded = true;
+    this._zeigeFuell();
+  }
+
+  _zeigeFuell() {
+    const L = this._lvl || 0;
+    this._flHub.style.transform = `translateY(${(576 - (L / 100) * 92).toFixed(1)}px)`;
+    this._flT.textContent = L < 1 ? "Abscheider trocken" : `Abscheider ≈ ${Math.round(L)} %`;
+  }
+
+  _partikel(dt) {
+    const a = this._akt || {};
+    const lauf = (a.hz || 0) > 0;
+    const L = this._seeded ? this._lvl || 0 : 0;
+    const surf = 576 - (L / 100) * 92;
+    const setz = (p) => { p.el.setAttribute("cx", p.x.toFixed(1)); p.el.setAttribute("cy", p.y.toFixed(1)); };
+    const dampf = (x, y) => {
+      const p = this._dp.find((d) => !d.on);
+      if (!p) return;
+      Object.assign(p, { on: 1, x, y, v: 22 + (a.hz || 0) * 0.5 });
+      p.el.setAttribute("opacity", 0.55);
+    };
+    // Blasen steigen in der Flüssigkeit auf und verdampfen an der Oberfläche
+    for (const [i, b] of this._bl.entries()) {
+      if (!b.on) {
+        if (lauf && L > 3 && Math.random() < dt * (0.4 + (a.hz || 0) / 50)) {
+          Object.assign(b, { on: 1, x: 640 + Math.random() * 42, y: 575, v: 16 + Math.random() * 24 });
+          b.el.setAttribute("opacity", 0.75);
+        } else continue;
+      }
+      b.y -= b.v * dt;
+      b.x += Math.sin((b.y + i * 7) / 5) * 0.25;
+      if (b.y <= surf + 1.5) { b.on = 0; b.el.setAttribute("opacity", 0); dampf(b.x, surf - 1); continue; }
+      setz(b);
+    }
+    // angesaugtes Gas vom Einlass (auch ohne Flüssigkeit)
+    if (lauf && Math.random() < dt * 3) dampf(672 + (Math.random() - 0.5) * 6, 487);
+    // Dampf zieht zur Öffnung des U-Rohrs (688/497)
+    for (const p of this._dp) {
+      if (!p.on) continue;
+      const dx = 688 - p.x, dy = 499 - p.y, d = Math.hypot(dx, dy);
+      if (d < 4 || !lauf) { p.on = 0; p.el.setAttribute("opacity", 0); continue; }
+      p.x += (dx / d) * p.v * dt;
+      p.y += (dy / d) * p.v * dt;
+      setz(p);
+    }
+    // Tropfen bei nassem Sauggas fallen vom Einlass in die Flüssigkeit
+    for (const t of this._tr) {
+      if (!t.on) {
+        if (this._nass && Math.random() < dt * 1.5) {
+          Object.assign(t, { on: 1, x: 672 + (Math.random() - 0.5) * 4, y: 488, v: 10 });
+          t.el.setAttribute("opacity", 0.9);
+        } else continue;
+      }
+      t.v += 260 * dt;
+      t.y += t.v * dt;
+      if (t.y >= surf - 1) { t.on = 0; t.el.setAttribute("opacity", 0); continue; }
+      setz(t);
+    }
+  }
+
+  connectedCallback() {
+    if (this._lauf && this._lauf.length) this._start();
+    if (!this._takt) {
+      this._takt = setInterval(() => {
+        if (!this._seeded || !this._akt) return;
+        this._schritt(1, this._akt.sh, this._akt.hz, this._akt.vw);
+        this._zeigeFuell();
+      }, 1000);
+    }
+  }
+
+  disconnectedCallback() {
+    this._stop();
+    if (this._takt) clearInterval(this._takt);
+    this._takt = null;
+  }
 }
 if (!customElements.get("avarma-kreislauf")) customElements.define("avarma-kreislauf", AvarmaKreislauf);
 

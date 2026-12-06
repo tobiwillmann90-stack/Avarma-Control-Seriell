@@ -39,6 +39,10 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.8.1
+
+- **Abscheider (Akkumulator) vor dem Verdichter** im Arbeitsstatus: geschätzter Flüssigkeitsstand mit Wellen, aufsteigenden Blasen (Kältemittel verdampft), Tropfen bei nassem Sauggas und angesaugtem Gas im U-Rohr mit Ölrückführbohrung. Einen Füllstandssensor gibt es nicht – geschätzt wird aus Überhitzung und Frequenz: Zufluss bei Überhitzung unter 1,5 K, Schwall nach jeder Abtauung (Kondensat aus dem Lamellenverdampfer), Abnahme durch Verdampfen. Messspitzen beim Umschalten des 4-Wege-Ventils werden ignoriert, beim Öffnen werden die letzten 90 min nachgerechnet. Antippen öffnet die Überhitzung.
+
 ### Neu in 1.8.0
 
 - **Lebendiger Kältekreis im Arbeitsstatus:** Die Leitungen sind nach ihrer Temperatur eingefärbt (je wärmer, desto kräftiger rot; je kälter, desto kräftiger blau; Skala oben rechts). Punkte wandern in Strömungsrichtung, schneller bei höherer Verdichterfrequenz; Verdampferlamellen und Platten des Wärmetauschers (abwechselnd Kältemittel und Wasser im Gegenstrom) zeigen den Temperaturverlauf, das Wasser fließt je nach Durchfluss.
