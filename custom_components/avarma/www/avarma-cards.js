@@ -125,6 +125,302 @@ if (!customElements.get("avarma-schema-card")) {
   window.customCards.push({ type: "avarma-schema-card", name: "Avarma Display-Nachbau", description: "Arbeitsstatus wie am Display der Wärmepumpe" });
 }
 
+// Kältekreis und Wasserfluss als lebendige Ebene über dem Display-Nachbau (custom:avarma-kreislauf in picture-elements).
+// Leitungen werden nach ihrer Temperatur eingefärbt (je wärmer, desto kräftiger rot; je kälter, desto kräftiger blau),
+// Punkte wandern in Strömungsrichtung (Tempo nach Verdichterfrequenz bzw. Durchfluss). Beim Abtauen schaltet das
+// 4-Wege-Ventil sichtbar um und der Kreislauf läuft umgekehrt. Antippen einer Leitung öffnet den passenden Messwert.
+const KL_ENT = {
+  td: "sensor.wp_heissgas_td", ts: "sensor.wp_sauggas_ts", ty: "sensor.wp_ty_kaltemittel_flussig",
+  tc: "sensor.wp_verdampfer_tc", tk: "sensor.wp_kondensationstemperatur", tout: "sensor.wp_vorlauf_tout",
+  tin: "sensor.wp_rucklauf_tin", q: "sensor.wp_durchfluss_q", hz: "sensor.wp_kompressor_frequenz",
+  vw: "binary_sensor.wp_ausgang_4_wege_ventil", abt: "binary_sensor.wp_abtauung_aktiv", betrieb: "sensor.wp_betrieb_aktuell",
+};
+// Leitungen (gleiche Koordinaten wie schema.svg). Gezeichnet in Heiz-Richtung bzw. vom Ventil weg.
+const KL_ROHR = {
+  D: "M826 300 V215 H540 V352 H462",          // 4-Wege-Ventil ↔ Lamellenverdampfer
+  S: "M856 300 V188 H672 V482",               // Ventil → Abscheider (Saugleitung)
+  A: "M704 482 V425 H798 V470",               // Abscheider → Verdichter
+  B: "M872 412 V332",                         // Verdichter → Ventil (Heißgas)
+  C: "M900 304 V218 H1072 V330 H1150",        // Ventil ↔ Plattenwärmetauscher
+  E: "M1150 583 H1048",                       // Plattenwärmetauscher ↔ EEV (Ty)
+  R: "M1088 583 V515",                        // Abzweig Sammler
+  F: "M1001 612 V655 H505 V566 H462",         // EEV ↔ Lamellenverdampfer (Tc)
+};
+// je Betriebsart: [Temperatur, Richtung (+1 wie gezeichnet, −1 umgekehrt, 0 ruht), Art (Tempo), Messwert zum Antippen]
+const KL_LAUF = {
+  heizen: { D: ["ts", -1, 1, "ts"], S: ["ts", 1, 1, "ts"], A: ["ts", 1, 1, "ts"], B: ["td", 1, 1, "td"], C: ["td", 1, 1, "td"],
+    E: ["ty", 1, 0.4, "ty"], R: ["ty", 0, 0, "ty"], F: ["tc", 1, 0.7, "tc"] },
+  abtauen: { D: ["td", 1, 1, "td"], S: ["ts", 1, 1, "ts"], A: ["ts", 1, 1, "ts"], B: ["td", 1, 1, "td"], C: ["ts", -1, 1, "ts"],
+    E: ["ty", -1, 0.7, "ty"], R: ["ty", 0, 0, "ty"], F: ["tc", -1, 0.4, "tc"] },
+};
+const KL_NS = "http://www.w3.org/2000/svg";
+
+// Temperatur → Farbe. Um 15 °C fast grau; bis 80 °C immer kräftiger rot, bis −15 °C immer kräftiger blau.
+function klFarbe(t) {
+  if (t === null || t === undefined || isNaN(t)) return { c: "#59636e", f: 0 };
+  if (t >= 15) {
+    const f = Math.min(1, (t - 15) / 65);
+    return { c: `hsl(${Math.round(30 - 30 * f)},${Math.round(22 + 78 * f)}%,${Math.round(66 - 16 * f)}%)`, f };
+  }
+  const f = Math.min(1, (15 - t) / 30);
+  return { c: `hsl(${Math.round(203 + 15 * f)},${Math.round(22 + 78 * f)}%,${Math.round(68 - 16 * f)}%)`, f };
+}
+const klLerp = (a, b, p) => (a === null || b === null ? (a === null ? b : a) : a + (b - a) * p);
+
+class AvarmaKreislauf extends HTMLElement {
+  setConfig(config) {
+    this._config = config || {};
+    this._ent = { ...KL_ENT, ...(this._config.entities || {}) };
+    if (!this._root) this._aufbauen();
+  }
+
+  _el(tag, attrs, parent) {
+    const e = document.createElementNS(KL_NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  _aufbauen() {
+    const id = "kl" + Math.random().toString(36).slice(2, 8);
+    this._root = this.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = `:host{display:block;pointer-events:none}
+      svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+      .rohr,.glut,.kern{fill:none;stroke-linecap:round;stroke-linejoin:round;transition:stroke .8s,opacity .8s}
+      .punkte{fill:none;stroke:#fff;stroke-linecap:round;transition:opacity .6s}
+      .tafel{transition:fill .8s,fill-opacity .8s}
+      .weg{transition:opacity 1.2s ease-in-out}
+      .hit{fill:none;stroke:transparent;stroke-width:26;pointer-events:stroke;cursor:pointer}
+      .hitf{fill:transparent;pointer-events:all;cursor:pointer}
+      .txt{font:600 21px Arial,Helvetica,sans-serif;fill:#e8eef5}
+      .klein{font:500 14px Arial,Helvetica,sans-serif;fill:#9fb0c2}
+      @keyframes klpuls{0%,100%{fill-opacity:.10}50%{fill-opacity:.30}}
+      .puls{animation:klpuls 1.6s ease-in-out infinite}`;
+    this._root.appendChild(st);
+    const vb = "230 170 1230 670";
+    // Ebene 1: Farben und Glühen (ändert sich nur bei neuen Werten)
+    const s1 = this._el("svg", { viewBox: vb });
+    const defs = this._el("defs", {}, s1);
+    const fl = this._el("filter", { id: id + "g", x: "-10%", y: "-10%", width: "120%", height: "120%" }, defs);
+    this._el("feGaussianBlur", { stdDeviation: "6" }, fl);
+    const lg = this._el("linearGradient", { id: id + "l", x1: "0", x2: "1" }, defs);
+    [-15, 0, 15, 30, 50, 80].forEach((t, i, a) => this._el("stop", { offset: i / (a.length - 1), "stop-color": klFarbe(t).c }, lg));
+
+    this._r = {};
+    const glutG = this._el("g", { filter: `url(#${id}g)` }, s1);
+    const rohrG = this._el("g", {}, s1);
+    for (const [k, d] of Object.entries(KL_ROHR)) {
+      this._r[k] = {
+        glut: this._el("path", { d, class: "glut", "stroke-width": 22 }, glutG),
+        rohr: this._el("path", { d, class: "rohr", "stroke-width": 10 }, rohrG),
+      };
+    }
+    // Behälter dezent einfärben: Verdichter (pulsiert, solange er läuft), Abscheider, Sammler
+    this._verd = this._el("rect", { x: 828, y: 434, width: 104, height: 136, class: "tafel", "fill-opacity": 0.12 }, s1);
+    this._absch = this._el("rect", { x: 636, y: 484, width: 78, height: 92, class: "tafel", "fill-opacity": 0.18 }, s1);
+    this._samm = this._el("rect", { x: 1068, y: 427, width: 40, height: 86, class: "tafel", "fill-opacity": 0.2 }, s1);
+    // Lamellen des Verdampfers (12) und Platten des Wärmetauschers (12, abwechselnd Kältemittel/Wasser)
+    this._lam = [];
+    for (let i = 0; i < 12; i++) this._lam.push(this._el("rect", { x: 362, y: 347 + 19 * i, width: 96, height: 11, rx: 5.5, class: "tafel", "fill-opacity": 0.55 }, s1));
+    this._pl = [];
+    for (let i = 0; i < 12; i++) this._pl.push(this._el("rect", { x: 1172, y: 332 + 21 * i, width: 92, height: 12, rx: 6, class: "tafel", "fill-opacity": 0.6 }, s1));
+    // Wasseranschlüsse und Sammelkanäle im Wärmetauscher
+    this._wOut = this._el("path", { d: "M1272 348 H1292", class: "rohr", "stroke-width": 7 }, s1);
+    this._wIn = this._el("path", { d: "M1292 560 H1272", class: "rohr", "stroke-width": 7 }, s1);
+    this._wKan = this._el("path", { d: "M1271 560 V348", class: "rohr", "stroke-width": 5, opacity: 0.9 }, s1);
+    this._kKan = this._el("path", { d: "M1157 330 V583", class: "rohr", "stroke-width": 5, opacity: 0.9 }, s1);
+
+    // 4-Wege-Ventil neu zeichnen: Gehäuse, unterer Anschluss, innere Wege für Heizen und Abtauen (überblenden)
+    this._el("rect", { x: 798, y: 300, width: 134, height: 24, fill: "#06090d", stroke: "#e8eef5", "stroke-width": 2 }, s1);
+    this._el("rect", { x: 861, y: 324, width: 22, height: 22, fill: "#06090d", stroke: "#e8eef5", "stroke-width": 2 }, s1);
+    this._wegH = this._el("g", { class: "weg" }, s1);
+    this._wegA = this._el("g", { class: "weg", opacity: 0 }, s1);
+    this._vH = [this._el("path", { d: "M826 300 A15 15 0 0 0 856 300", class: "kern", "stroke-width": 7 }, this._wegH),
+      this._el("path", { d: "M872 334 L900 304", class: "kern", "stroke-width": 7 }, this._wegH)];
+    this._vA = [this._el("path", { d: "M856 300 A22 13 0 0 0 900 300", class: "kern", "stroke-width": 7 }, this._wegA),
+      this._el("path", { d: "M872 334 L826 304", class: "kern", "stroke-width": 7 }, this._wegA)];
+    // Rohr B über dem unteren Ventilanschluss nochmal, damit das Heißgas durchgehend zu sehen ist
+    this._bOben = this._el("path", { d: KL_ROHR.B, class: "rohr", "stroke-width": 10 }, s1);
+
+    // Anzeige oben rechts: Betriebsart und Farbskala
+    this._badge = this._el("rect", { x: 1160, y: 182, width: 286, height: 40, rx: 20, fill: "#0e151d", "stroke-width": 2.5, class: "tafel" }, s1);
+    this._badgeT = this._el("text", { x: 1303, y: 209, "text-anchor": "middle", class: "txt" }, s1);
+    this._el("rect", { x: 1196, y: 232, width: 214, height: 7, rx: 3.5, fill: `url(#${id}l)` }, s1);
+    const t1 = this._el("text", { x: 1190, y: 245, "text-anchor": "end", class: "klein" }, s1); t1.textContent = "−15";
+    const t2 = this._el("text", { x: 1416, y: 245, class: "klein" }, s1); t2.textContent = "80 °C";
+
+    // Ebene 2: wandernde Punkte (Kältemittel und Wasser)
+    const s2 = this._el("svg", { viewBox: vb });
+    this._pk = {};
+    for (const [k, d] of Object.entries(KL_ROHR)) {
+      if (k === "R") continue;
+      this._pk[k] = this._el("path", { d, class: "punkte", "stroke-width": 4.5, "stroke-dasharray": "0.1 26", opacity: 0 }, s2);
+    }
+    this._pk.Bv = this._el("path", { d: "M872 334 L900 304", class: "punkte", "stroke-width": 4, "stroke-dasharray": "0.1 14", opacity: 0 }, s2);
+    this._pk.Ba = this._el("path", { d: "M872 334 L826 304", class: "punkte", "stroke-width": 4, "stroke-dasharray": "0.1 14", opacity: 0 }, s2);
+    this._pk.kK = this._el("path", { d: "M1157 330 V583", class: "punkte", "stroke-width": 3.5, "stroke-dasharray": "0.1 18", opacity: 0 }, s2);
+    this._pk.wK = this._el("path", { d: "M1271 560 V348", class: "punkte", "stroke-width": 3.5, "stroke-dasharray": "0.1 18", opacity: 0 }, s2);
+    this._lamP = [];
+    for (let i = 0; i < 12; i++) this._lamP.push(this._el("path", { d: `M368 ${352.5 + 19 * i} H452`, class: "punkte", "stroke-width": 3.5, "stroke-dasharray": "0.1 16", opacity: 0 }, s2));
+    this._plP = [];
+    for (let i = 0; i < 12; i++) this._plP.push(this._el("path", { d: `M1180 ${338 + 21 * i} H1256`, class: "punkte", "stroke-width": 3.5, "stroke-dasharray": "0.1 16", opacity: 0 }, s2));
+
+    // Ebene 3: Tippflächen
+    const s3 = this._el("svg", { viewBox: vb });
+    this._hit = {};
+    for (const [k, d] of Object.entries(KL_ROHR)) {
+      this._hit[k] = this._el("path", { d, class: "hit" }, s3);
+      this._hit[k].addEventListener("click", () => this._info(this._hitEnt[k]));
+    }
+    const fl2 = (x, y, w, h, key) => this._el("rect", { x, y, width: w, height: h, class: "hitf" }, s3)
+      .addEventListener("click", () => this._info(this._ent[key]));
+    fl2(798, 296, 134, 52, "vw");
+    fl2(1142, 318, 136, 272, "q");
+    fl2(358, 343, 104, 228, "tc");
+    fl2(1160, 182, 286, 40, "abt");
+
+    this._root.append(s1, s2, s3);
+    this._hitEnt = {};
+    this._off = new Map();
+    this._lauf = [];
+  }
+
+  _info(entityId) {
+    if (!entityId) return;
+    this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId } }));
+  }
+
+  _num(hass, key) {
+    const st = hass.states[this._ent[key]];
+    const v = st ? parseFloat(st.state) : NaN;
+    return isNaN(v) ? null : v;
+  }
+
+  set hass(hass) {
+    if (!hass || !this._root) return;
+    const n = (k) => this._num(hass, k);
+    const s = (k) => (hass.states[this._ent[k]] || {}).state;
+    const T = { td: n("td"), ts: n("ts"), ty: n("ty"), tc: n("tc"), tk: n("tk"), tout: n("tout"), tin: n("tin") };
+    const hz = n("hz") || 0, q = n("q") || 0;
+    const umgekehrt = s("vw") === "off";
+    const abt = s("abt") === "on";
+    const key = JSON.stringify([T, hz, q, umgekehrt, abt, s("betrieb")]);
+    if (key === this._key) return;
+    this._key = key;
+
+    const modus = umgekehrt ? "abtauen" : "heizen";
+    const lauf = KL_LAUF[modus];
+    const vK = hz > 0 ? 25 + 1.5 * hz : 0; // px/s Kältemittel (Gas)
+    const vW = q > 0.5 ? 3.5 * q : 0;        // px/s Wasser
+    const bewegt = [];
+
+    for (const [k, [tk, dir, art, ent]] of Object.entries(lauf)) {
+      const { c, f } = klFarbe(T[tk]);
+      const r = this._r[k];
+      r.rohr.style.stroke = c;
+      r.glut.style.stroke = c;
+      r.glut.style.opacity = (0.08 + 0.5 * f) * (hz > 0 ? 1 : 0.6);
+      this._hitEnt[k] = this._ent[ent];
+      if (this._pk[k]) {
+        const v = vK * art * dir;
+        this._pk[k].style.opacity = v ? 0.85 : 0;
+        if (v) bewegt.push([this._pk[k], v]);
+      }
+    }
+    const hot = klFarbe(T.td).c;
+    this._bOben.style.stroke = hot;
+    this._verd.style.fill = hot;
+    this._verd.classList.toggle("puls", hz > 0);
+    this._absch.style.fill = klFarbe(T.ts).c;
+    this._samm.style.fill = klFarbe(T.ty).c;
+
+    // 4-Wege-Ventil
+    this._wegH.style.opacity = umgekehrt ? 0 : 1;
+    this._wegA.style.opacity = umgekehrt ? 1 : 0;
+    this._vH[0].style.stroke = klFarbe(T.ts).c; this._vH[1].style.stroke = hot;
+    this._vA[0].style.stroke = klFarbe(T.ts).c; this._vA[1].style.stroke = hot;
+    this._pk.Bv.style.opacity = vK && !umgekehrt ? 0.85 : 0;
+    this._pk.Ba.style.opacity = vK && umgekehrt ? 0.85 : 0;
+    if (vK) bewegt.push([umgekehrt ? this._pk.Ba : this._pk.Bv, vK]);
+
+    // Lamellenverdampfer: Heizen unten Tc (verdampft) → oben überhitzt (Ts); Abtauen oben Heißgas (Td) → kondensiert (Tc)
+    for (let i = 0; i < 12; i++) {
+      const p = i / 11;
+      const t = umgekehrt ? (p < 0.25 ? klLerp(T.td, T.tc, p / 0.25) : T.tc) : (p < 0.25 ? klLerp(T.ts, T.tc, p / 0.25) : T.tc);
+      this._lam[i].style.fill = klFarbe(t).c;
+      // Schlangenlinie: Heizen von unten rechts (Reihe 11 nach links) bis oben rechts
+      const nachRechts = (11 - i) % 2 === 1;
+      const v = vK * 0.5 * (nachRechts ? 1 : -1) * (umgekehrt ? -1 : 1);
+      this._lamP[i].style.opacity = v ? 0.75 : 0;
+      if (v) bewegt.push([this._lamP[i], v]);
+    }
+    // Plattenwärmetauscher: gerade Platten Kältemittel, ungerade Wasser (Gegenstrom)
+    for (let i = 0; i < 12; i++) {
+      const p = i / 11;
+      let t, v;
+      if (i % 2 === 0) {
+        t = umgekehrt ? klLerp(T.ts, T.ty, p)
+          : (p < 0.2 ? klLerp(T.td, T.tk, p / 0.2) : p < 0.8 ? T.tk : klLerp(T.tk, T.ty, (p - 0.8) / 0.2));
+        v = vK * 0.5 * (umgekehrt ? -1 : 1);
+      } else {
+        t = klLerp(T.tout, T.tin, p);
+        v = -vW * 0.6;
+      }
+      this._pl[i].style.fill = klFarbe(t).c;
+      this._plP[i].style.opacity = v ? 0.75 : 0;
+      if (v) bewegt.push([this._plP[i], v]);
+    }
+    const kk = klFarbe(umgekehrt ? T.ty : T.tk).c;
+    this._kKan.style.stroke = kk;
+    this._pk.kK.style.opacity = vK ? 0.8 : 0;
+    if (vK) bewegt.push([this._pk.kK, vK * 0.5 * (umgekehrt ? -1 : 1)]);
+    this._wOut.style.stroke = klFarbe(T.tout).c;
+    this._wIn.style.stroke = klFarbe(T.tin).c;
+    this._wKan.style.stroke = klFarbe(klLerp(T.tout, T.tin, 0.5)).c;
+    this._pk.wK.style.opacity = vW ? 0.8 : 0;
+    if (vW) bewegt.push([this._pk.wK, vW]);
+
+    // Anzeige
+    let text, rand;
+    if (umgekehrt) { text = "❄ Abtauen · rückwärts"; rand = "#4aa3ff"; }
+    else if (abt) { text = "❄ Abtauung startet …"; rand = "#4aa3ff"; }
+    else if (hz > 0) { text = `${s("betrieb") || "Heizen"} · ${Math.round(hz)} Hz`; rand = "#ff6a3d"; }
+    else { text = vW ? "Verdichter aus · Pumpe läuft" : "Verdichter aus"; rand = "#4a4f55"; }
+    this._badgeT.textContent = text;
+    this._badge.style.stroke = rand;
+
+    this._lauf = bewegt;
+    if (bewegt.length) this._start(); else this._stop();
+  }
+
+  _start() {
+    if (this._raf || !this.isConnected) return;
+    let last = performance.now();
+    const step = (now) => {
+      this._raf = requestAnimationFrame(step);
+      const dt = (now - last) / 1000;
+      if (dt < 0.033) return; // ~30 Bilder/s reichen
+      last = now;
+      for (const [el, v] of this._lauf) {
+        const o = (this._off.get(el) || 0) - v * Math.min(dt, 0.1);
+        this._off.set(el, o % 10000);
+        el.style.strokeDashoffset = o % 10000;
+      }
+    };
+    this._raf = requestAnimationFrame(step);
+  }
+
+  _stop() {
+    if (this._raf) cancelAnimationFrame(this._raf);
+    this._raf = null;
+  }
+
+  connectedCallback() { if (this._lauf && this._lauf.length) this._start(); }
+  disconnectedCallback() { this._stop(); }
+}
+if (!customElements.get("avarma-kreislauf")) customElements.define("avarma-kreislauf", AvarmaKreislauf);
+
 // Balkendiagramm aus den Monats-/Jahrestabellen eines Sensors (Attribute "monate"/"jahre"),
 // z. B. Heizkosten je Monat für WP, Heizöl, Gas … – ohne Zusatzkarten, Farben folgen dem Theme.
 const AV_MON = ["Jän", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];

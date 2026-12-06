@@ -39,6 +39,12 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.8.0
+
+- **Lebendiger Kältekreis im Arbeitsstatus:** Die Leitungen sind nach ihrer Temperatur eingefärbt (je wärmer, desto kräftiger rot; je kälter, desto kräftiger blau; Skala oben rechts). Punkte wandern in Strömungsrichtung, schneller bei höherer Verdichterfrequenz; Verdampferlamellen und Platten des Wärmetauschers (abwechselnd Kältemittel und Wasser im Gegenstrom) zeigen den Temperaturverlauf, das Wasser fließt je nach Durchfluss.
+- **4-Wege-Ventil:** Die inneren Wege sind eingezeichnet. Beim Abtauen blendet das Ventil sichtbar um und der Kreislauf läuft rückwärts (Heißgas in den Lamellenverdampfer, Plattenwärmetauscher wird Verdampfer). Kurz davor steht „Abtauung startet …“, solange der Verdichter herunterfährt.
+- Antippen einer Leitung öffnet den passenden Messwert (Ts, Td, Ty, Tc), das Ventil seinen Verlauf, der Wärmetauscher den Durchfluss.
+
 ### Neu in 1.7.4
 
 - Kältekreis-Ampel: „Kondensation über Vorlauf“ ist bei Teillast bis **5 K** grün (vorher 4 K).
