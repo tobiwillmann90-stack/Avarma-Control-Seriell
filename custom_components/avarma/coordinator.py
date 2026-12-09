@@ -752,12 +752,20 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
         # um denselben Betrag anheben; die Raum-Nachführung lernt in dieser Zeit nicht.
         nacht_k = R.NACHT_AUSGLEICH if nacht and rg.get("nacht_ausgleich") else 0.0
         lern, lern_ts = R.clamp(rg.get("lern", 0.0), -grenze, grenze), rg.get("lern_ts", 0.0)
+        # Vorlauf mindestens: kleinstes P09, bei dem das Heizkurven-Soll der WP nicht unter dem Minimum liegt (tagsüber)
+        boden = R.vl_boden(rg.get("vl_min"), None if otc_now0 is None else otc_now0 / 10, p09, nacht)
+        lern_alt = lern
         if rg.get("on") and not nacht_k:
             lern, lern_ts = R.lern_schritt(lern, room3h, room1h, rg.get("soll", 22.0), now_ts, lern_ts, grenze,
                                              sonne + vor + prog, room1h_min, R.tag_fein(fein) if rg.get("tag_on") else fein,
                                              hoch_sperre=sperre)
             rg["lern"], rg["lern_ts"] = lern, lern_ts
-        if (rg.get("on") and room is not None and t_wp is not None and p09 is not None and self.s(addr(19)) == 1
+        grund = rg.get("base", p09 if p09 is not None else 0.0)
+        roh = R.ziel(grund, [lern, sonne, vor, prog, tag], grenze) + nacht_k
+        boden_aktiv = boden is not None and roh < boden
+        if boden_aktiv and lern < lern_alt:  # hält das Minimum, nicht weiter herunterlernen (sonst fehlt es später)
+            lern = rg["lern"] = lern_alt
+        if (rg.get("on") and not boden_aktiv and room is not None and t_wp is not None and p09 is not None and self.s(addr(19)) == 1
                 and self.u(REG_ON) == 1 and self.u(REG_MODE) in (2, 3) and not nacht):
             kp = [p for p in rg.get("kurve_pts", []) if now_ts - p[0] <= 7 * 86400]
             if not kp or now_ts - kp[-1][0] >= 3600:
@@ -767,10 +775,12 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
                 and rg.get("kurve_tag") != now.date().isoformat():
             lern = await self._kurve_lernen(p08, t_wp, now_ts, now)
             p08 = rg.get("p08", p08)
-        grund = rg.get("base", p09 if p09 is not None else 0.0)
         target = R.ziel(grund, [lern, sonne, vor, prog, tag], grenze)
         if nacht_k:  # außerhalb der Grenze ± max. Verschiebung, sonst fehlt der Ausgleich gerade bei großer Verschiebung
             target = round(R.clamp(target + nacht_k, R.P09_MIN, R.P09_MAX), 1)
+        boden_k = 0.0
+        if boden is not None and target < boden:  # Vorrang vor allen Bausteinen, Grenze nur P09_MAX
+            boden_k, target = round(boden - target, 1), boden
         info = {"raum_mittel": room, "raum_3h": room3h, "raum_1h": room1h, "raum_soll": rg.get("soll", 22.0), "aussen_wp": t_wp,
                 "aussen_extern": self.outdoor_ext, "steigung": slope, "prognose_min": t_min, "grundwert": grund,
                 "nacht": nacht, "nacht_vl_defizit": vl_defizit, "nacht_sperre": sperre,
@@ -778,6 +788,7 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
                 "raum": lern, "sonne": sonne, "vorladen": vor, "ziel": target, "p09": p09, "max": grenze,
                 "prognose": prog, "prognose_jetzt": prog_jetzt, "prognose_mittel": prog_mittel, "wetter": self.entry.options.get(CONF_WEATHER),
                 "profil": rg.get("profil", "hk"), "fein": dict(fein), "p08": p08,
+                "vl_min": rg.get("vl_min", R.VL_MIN_AUS), "vl_boden": boden, "vl_boden_k": boden_k,
                 "tag": tag, "tag_on": bool(rg.get("tag_on")), "tag_jetzt": tag_jetzt, "tag_mittel": tag_mittel,
                 "tag_hist": list(reversed(rg.get("tag_hist", [])[-10:])), "kurve_lernen": bool(rg.get("kurve_lernen")),
                 "kurve": rg.get("kurve_info"), "kurve_punkte": len([p for p in rg.get("kurve_pts", [])
@@ -830,6 +841,9 @@ class AvarmaCoordinator(DataUpdateCoordinator[dict[int, int]]):
             info["status"] = f"aktiv – wartet: nächste Änderung auf {target:+.1f} K ab {ab} (Parameter höchstens alle 30 min)"
         else:
             info["status"] = "aktiv – P09 passt (Abweichung unter 0,5 K)"
+        if boden_k and rg.get("on") and str(info.get("status", "")).startswith(("aktiv", "Absenkbremse", "Takt")):
+            info["status"] += (f" · Vorlauf mindestens {rg['vl_min']:g} °C" + (" (nachts −2 K)" if nacht else "")
+                               + f": hebt um {boden_k:+.1f} K an")
         if rg.get("on") and self.entry.options.get(CONF_ROOM_SENSORS) and room is None:
             info["status"] += " · Raumfühler liefert gerade keinen Wert, Raum-Nachführung hält"
         if nacht_k and rg.get("on") and str(info.get("status", "")).startswith(("aktiv", "Absenkbremse", "Takt")):

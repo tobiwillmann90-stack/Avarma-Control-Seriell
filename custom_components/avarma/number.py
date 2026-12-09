@@ -114,7 +114,7 @@ class EevNumber(AvarmaEntity, NumberEntity):
 
 
 class RegelSollNumber(AvarmaEntity, NumberEntity):
-    """Einstellungen der eigenen Regelung (nur in Home Assistant, nicht in der WP): Raum-Soll bzw. max. Verschiebung."""
+    """Einstellungen der eigenen Regelung (nur in Home Assistant, nicht in der WP): Raum-Soll, max. Verschiebung, Vorlauf mindestens."""
 
     _attr_mode = NumberMode.BOX
 
@@ -305,7 +305,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         + [PriceNumber(c, k, n, u, mx, st) for k, n, u, mx, st, _d in PRICES]
         + [PriceNumber(c, k, n, u, mx, st, mn, prefix="") for k, n, u, mn, mx, st, _d in HAUS]
         + [RegelSollNumber(c, "regelung_raum_soll", "Regelung Raum-Soll", "soll", 22.0, 15, 26, 0.1, "°C", "mdi:home-thermometer"),
-           RegelSollNumber(c, "regelung_max", "Regelung max. Verschiebung", "max", 5.0, 2, 10, 0.5, "K", "mdi:arrow-expand-vertical")]
+           RegelSollNumber(c, "regelung_max", "Regelung max. Verschiebung", "max", 5.0, 2, 10, 0.5, "K", "mdi:arrow-expand-vertical"),
+           RegelSollNumber(c, "regelung_vl_min", "Regelung Vorlauf mindestens", "vl_min", 20.0, 20, 45, 0.5, "°C",
+                           "mdi:thermometer-chevron-up")]
         + [EevNumber(c, f) for f in ("soll", "min_oeffnung", "max_oeffnung", "sh_min", "dsh_min", "td_hoch",
                                       "not_sh", "not_dauer", "not_pause", "anlauf_hz")]
         + _rg_fein_numbers(c)

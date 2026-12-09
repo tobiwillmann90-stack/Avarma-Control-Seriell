@@ -39,6 +39,10 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.8.2
+
+- **Regelung: „Vorlauf mindestens“** (Seite Regelung, 20 °C = aus). P09 wird nie so tief gestellt, dass das Heizkurven-Soll der WP unter diesen Wert fällt – z. B. 38 °C für Heizkörper. Gerechnet wird mit dem Soll, das die WP selbst meldet. Das Minimum hat Vorrang vor allen Bausteinen (bis P09 +10 K); nachts darf die WP ihre eigene Absenkung (~2 K) weiter machen. Solange es greift, lernt die Raum-Nachführung nicht weiter herunter und die Stunden zählen nicht fürs Heizkurven-Lernen. Hinweis: Es geht um das Soll – der tatsächliche Vorlauf liegt beim Modulieren meist 1–2 K darunter.
+
 ### Neu in 1.8.1
 
 - **Abscheider (Akkumulator) vor dem Verdichter** im Arbeitsstatus: geschätzter Flüssigkeitsstand mit Wellen, aufsteigenden Blasen (Kältemittel verdampft), Tropfen bei nassem Sauggas und angesaugtem Gas im U-Rohr mit Ölrückführbohrung. Einen Füllstandssensor gibt es nicht – geschätzt wird aus Überhitzung und Frequenz: Zufluss bei Überhitzung unter 1,5 K, Schwall nach jeder Abtauung (Kondensat aus dem Lamellenverdampfer), Abnahme durch Verdampfen. Messspitzen beim Umschalten des 4-Wege-Ventils werden ignoriert, beim Öffnen werden die letzten 90 min nachgerechnet. Antippen öffnet die Überhitzung.
