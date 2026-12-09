@@ -7,6 +7,7 @@ Verschiebung stehen.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 MAX_STANDARD = 5.0      # K Grenze (einstellbar 2–10 K): gesamt um den Grundwert, ebenso je Raum und Sonne
@@ -36,6 +37,7 @@ TAG_RAMPE = 0.3         # K: davor sanft auslaufen
 NACHT_AUSGLEICH = 2.0    # K: so weit senkt die WP ihr Soll im Nachtmodus (gemessen an einer 9 kW, 29.11.2026)
 NACHT_VL_FENSTER = 3600  # s: Vorlauf-Defizit (OTC − Vorlauf) im Nachtmodus über 60 min mitteln
 NACHT_VL_DEFIZIT = 1.5   # K: ab so viel Defizit gilt die WP als gedrosselt → Raum-Nachführung hebt nicht weiter an
+VL_MIN_AUS = 20.0        # °C: „Vorlauf mindestens“ auf diesem Wert (oder darunter) = aus
 TAG_TOTBAND = 0.3       # K: so viel weiter sind Totband und „deutlich zu kalt“ der Raum-Nachführung, solange er an ist
 
 # Feineinstellung (jedes Haus reagiert anders). Schlüssel: Name, Einheit, min, max, Schritt, Heizkörper, Fußbodenheizung
@@ -223,6 +225,18 @@ def absenkbremse(neu: float, ist: float, laeuft: bool | None, vorlauf: float | N
         return True, None
     seit = wartet_seit or now
     return now - seit >= ABSENK_WARTEN, seit
+
+
+def vl_boden(vl_min: float | None, otc: float | None, p09: float | None, nacht: bool) -> float | None:
+    """Kleinstes P09, bei dem das Heizkurven-Soll der WP (OTC) mindestens vl_min ist.
+
+    Gerechnet mit dem Soll, das die WP selbst meldet (OTC − P09 = Kurve ohne Verschiebung), nicht mit der nachgebauten
+    Kurvenformel. Nachts darf die WP ihre eigene Absenkung (~2 K) machen: das Minimum gilt dann um so viel tiefer.
+    """
+    if vl_min is None or vl_min <= VL_MIN_AUS or otc is None or p09 is None:
+        return None
+    soll = vl_min - (NACHT_AUSGLEICH if nacht else 0.0)
+    return round(clamp(math.ceil(round((soll - (otc - p09)) * 10, 3)) / 10, P09_MIN, P09_MAX), 1)
 
 
 def kurve(p08: float, aussen: float) -> float:
