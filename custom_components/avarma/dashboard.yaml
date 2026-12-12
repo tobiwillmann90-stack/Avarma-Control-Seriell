@@ -748,6 +748,22 @@ views:
       icon: mdi:water-boiler
       grid_options:
         columns: 8
+    - type: tile
+      entity: switch.avarma_zusatz
+      icon: mdi:fire
+      state_content:
+      - state
+      - last_changed
+      tap_action:
+        action: toggle
+        confirmation:
+          text: Zusatzheizung freigeben bzw. sperren? Eingeschaltet macht sie zuerst Warmwasser und heizt dann dem Heizkreis zu.
+      icon_tap_action:
+        action: toggle
+        confirmation:
+          text: Zusatzheizung freigeben bzw. sperren? Eingeschaltet macht sie zuerst Warmwasser und heizt dann dem Heizkreis zu.
+      grid_options:
+        columns: full
     - type: heading
       heading: Hydraulik
       heading_style: subtitle

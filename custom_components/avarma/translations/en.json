@@ -84,7 +84,8 @@
           "battery_invert": "Battery sensor counts the other way round (+ = discharging, e.g. some hybrid inverters)",
           "outdoor_sensor": "Own outdoor sensor (optional) – instead of the heat pump sensor for own control and heat demand",
           "room_sensors": "Room sensors for own control (one or more, the mean is used)",
-          "weather_entity": "Weather with hourly forecast (optional) – for the forecast block of the control and preloading before frost"
+          "weather_entity": "Weather with hourly forecast (optional) – for the forecast block of the control and preloading before frost",
+          "zusatz_schalter": "Backup heater (optional) – switch e.g. for an old oil burner; shown on the status page next to the bath request"
         },
         "sections": {
           "zaehler": {

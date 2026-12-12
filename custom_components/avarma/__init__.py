@@ -19,7 +19,7 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_CLOCK_SYNC, CONF_DASHBOARD, CONF_PAGES, CONF_PAGES_KNOWN, CONF_PROTOCOL, CONF_SCAN_INTERVAL, CONF_SLAVE, CONF_WEATHER, DEFAULT_SCAN, DOMAIN, PLATFORMS,
+    CONF_CLOCK_SYNC, CONF_DASHBOARD, CONF_PAGES, CONF_PAGES_KNOWN, CONF_PROTOCOL, CONF_SCAN_INTERVAL, CONF_SLAVE, CONF_WEATHER, CONF_ZUSATZ, DEFAULT_SCAN, DOMAIN, PLATFORMS,
     STATIC_URL,
 )
 from .coordinator import AvarmaCoordinator
@@ -387,7 +387,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             xs = coord.ext_cfg("strom")
             mess = mess_regeln(xs is not None, coord.ext("waerme"), xs["i"] if xs else None, coord.vergleich)
             fname = await hass.async_add_executor_job(write_filtered, hass, d.get(CONF_PAGES), d.get(CONF_PAGES_KNOWN),
-                                                        d.get(CONF_WEATHER), kurznamen(hass, entry.entry_id), mess)
+                                                        d.get(CONF_WEATHER), kurznamen(hass, entry.entry_id), mess,
+                                                        d.get(CONF_ZUSATZ))
         except Exception:  # noqa: BLE001
             _LOGGER.warning("Gefiltertes Dashboard nicht erzeugt – zeige alle Seiten", exc_info=True)
             fname = FILE
