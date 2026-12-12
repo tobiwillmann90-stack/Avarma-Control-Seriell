@@ -39,6 +39,10 @@ Stand 2. Dezember 2026, Versionen 1.4.0 bis 1.5.3, an derselben Anlagenbauart (A
 
 > 🤖 **Komplett mit [Claude](https://claude.ai) (Anthropic) erstellt.** Registeranalyse, Home-Assistant-Integration, Dashboard, Display-Nachbau, Parameterliste und diese Anleitung sind im Dialog mit Claude entstanden. Getestet und abgeglichen an der echten Anlage.
 
+### Neu in 1.8.3
+
+- **Zusatzheizung im Arbeitsstatus:** In den Optionen lässt sich ein Schalter für einen Zusatzwärmeerzeuger wählen (z. B. die Freigabe eines alten Ölbrenners). Er erscheint im Arbeitsstatus direkt unter Badewunsch und Brauchwasser, mit Rückfrage beim Schalten und der Zeit der letzten Änderung. Angezeigt wird der Name des Schalters aus Home Assistant. Ohne gewählten Schalter erscheint nichts.
+
 ### Neu in 1.8.2
 
 - **Regelung: „Vorlauf mindestens“** (Seite Regelung, 20 °C = aus). P09 wird nie so tief gestellt, dass das Heizkurven-Soll der WP unter diesen Wert fällt – z. B. 38 °C für Heizkörper. Gerechnet wird mit dem Soll, das die WP selbst meldet. Das Minimum hat Vorrang vor allen Bausteinen (bis P09 +10 K); nachts darf die WP ihre eigene Absenkung (~2 K) weiter machen. Solange es greift, lernt die Raum-Nachführung nicht weiter herunter und die Stunden zählen nicht fürs Heizkurven-Lernen. Hinweis: Es geht um das Soll – der tatsächliche Vorlauf liegt beim Modulieren meist 1–2 K darunter.

@@ -84,7 +84,8 @@
           "battery_invert": "Akku-Sensor zählt umgekehrt (+ = Entladen, z. B. manche Hybrid-Wechselrichter)",
           "outdoor_sensor": "Eigener Außenfühler (optional) – statt des WP-Fühlers für eigene Regelung und Heizwärmebedarf",
           "room_sensors": "Raumfühler für die eigene Regelung (einer oder mehrere, gerechnet wird mit dem Mittelwert)",
-          "weather_entity": "Wetter mit Stundenprognose (optional) – für den Prognose-Baustein der Regelung und das Vorladen vor Frost"
+          "weather_entity": "Wetter mit Stundenprognose (optional) – für den Prognose-Baustein der Regelung und das Vorladen vor Frost",
+          "zusatz_schalter": "Zusatzheizung (optional) – Schalter z. B. für einen alten Ölbrenner; erscheint im Arbeitsstatus beim Badewunsch"
         },
         "sections": {
           "zaehler": {

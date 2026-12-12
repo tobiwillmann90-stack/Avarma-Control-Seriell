@@ -24,6 +24,7 @@ from .const import (
     PAGES_V1,
     CONF_ROOM_SENSORS,
     CONF_WEATHER,
+    CONF_ZUSATZ,
     PAGES,
     CONF_BATTERY_SENSOR,
     CONF_GRID_SENSOR,
@@ -207,6 +208,8 @@ class AvarmaOptionsFlow(OptionsFlow):
             vol.Optional(CONF_WEATHER, description={"suggested_value": o.get(CONF_WEATHER) if CONF_WEATHER in o
                                                     else _wetter_vorschlag(self.hass)}):
                 selector.EntitySelector(selector.EntitySelectorConfig(domain="weather")),
+            vol.Optional(CONF_ZUSATZ, description={"suggested_value": o.get(CONF_ZUSATZ)}):
+                selector.EntitySelector(selector.EntitySelectorConfig(domain=["switch", "input_boolean"])),
             vol.Required(SEC_ZAEHLER): section(_zaehler_schema(o), {"collapsed": not (
                 o.get(CONF_STROM_QUELLE) == QUELLE_EXT or o.get(CONF_WAERME_QUELLE) == QUELLE_EXT or errors)}),
         })

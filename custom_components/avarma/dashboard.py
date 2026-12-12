@@ -26,6 +26,7 @@ GEN_NAME = "avarma.dashboard.yaml"  # gefilterte Fassung (nur die gewählten Sei
 
 
 WETTER = "weather.avarma_wetter"  # Platzhalter im Dashboard für die Wetter-Entität aus den Optionen
+ZUSATZ = "switch.avarma_zusatz"   # Platzhalter für den Schalter des Zusatzwärmeerzeugers aus den Optionen
 
 
 def _wetter(node, ent: str | None):
@@ -42,6 +43,19 @@ def _wetter(node, ent: str | None):
                 return None
             node = dict(node, entity=ent)
         return {k: _wetter(v, ent) for k, v in node.items()}
+    return node
+
+
+def _zusatz(node, ent: str | None):
+    """Platzhalter durch den Schalter des Zusatzwärmeerzeugers ersetzen; ohne Schalter alle Karten damit weglassen."""
+    if isinstance(node, list):
+        return [x for x in (_zusatz(n, ent) for n in node) if x is not None]
+    if isinstance(node, dict):
+        if node.get("entity") == ZUSATZ:
+            if not ent:
+                return None
+            node = dict(node, entity=ent)
+        return {k: _zusatz(v, ent) for k, v in node.items()}
     return node
 
 
@@ -146,7 +160,8 @@ def kurznamen(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
 
 
 def write_filtered(hass: HomeAssistant, pages: list[str] | None, known: list[str] | None = None,
-                   wetter: str | None = None, namen: dict[str, str] | None = None, mess: dict | None = None) -> str:
+                   wetter: str | None = None, namen: dict[str, str] | None = None, mess: dict | None = None,
+                   zusatz: str | None = None) -> str:
     """Mitgeliefertes Dashboard ohne abgewählte Seiten nach .storage schreiben (blockierend, im Executor aufrufen).
 
     Abgewählt ist nur, was es beim Speichern der Optionen schon gab (`known`); neue Seiten erscheinen zunächst.
@@ -158,7 +173,7 @@ def write_filtered(hass: HomeAssistant, pages: list[str] | None, known: list[str
     with open(FILE, encoding="utf-8") as fh:
         cfg = yaml.safe_load(fh)
     weg = set() if pages is None else (set(known or PAGES_V1) & set(PAGES)) - set(pages)
-    views = _wetter([v for v in cfg.get("views", []) if v.get("path") not in weg], wetter)
+    views = _zusatz(_wetter([v for v in cfg.get("views", []) if v.get("path") not in weg], wetter), zusatz)
     if mess:
         views = _mess(views, mess)
     cfg["views"] = _namen(views, namen or {})
